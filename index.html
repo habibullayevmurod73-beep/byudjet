@@ -621,6 +621,7 @@ function sett(){
   <div class="card"><h2>Maqsadlar<small>asosiy jamg'armadan</small></h2>
    ${S.goals.map((g,i)=>`<div class="cr" style="grid-template-columns:1fr 118px 40px"><input data-gn="${i}" value="${esc(g.n)}" aria-label="Maqsad nomi"><input class="n" inputmode="numeric" data-gt="${i}" value="${f(g.target)}" aria-label="Summa"><button class="x" data-gd="${i}" aria-label="O'chirish">×</button></div>`).join("")||`<p class="lab" style="margin:0 0 8px">Masalan: Mashina — 100 000 000, Uy uchun boshlang'ich to'lov — 150 000 000.</p>`}
    <button class="btn ghost" id="addg" style="margin-top:8px">+ Maqsad qo'shish</button></div>
+  <div id="voicebox"></div>
   <div id="secbox"></div>
   <div class="card"><h2>Ma'lumotlar</h2>
    <p class="lab" style="margin:0 0 10px">Hamma yozuvlar faqat shu telefonda saqlanadi. Oyiga bir marta zaxira nusxa yuklab oling.</p>
@@ -628,7 +629,7 @@ function sett(){
    <div class="btns"><button class="btn" id="exp">Zaxira yuklab olish</button><label class="btn ghost" style="display:grid;place-items:center">Zaxiradan tiklash<input type="file" id="imp" accept=".json,application/json" hidden></label></div>
    <button class="btn red" id="wipe" style="margin-top:10px">Hammasini o'chirish</button></div>
   <p class="lab" style="text-align:center">Byudjet 4.0 · ${S.tx.length} ta yozuv</p>`;
-  secCard();
+  secCard();voiceCard();
   const num=(el,fn)=>el.addEventListener("change",()=>{fn(parse(el.value));save();sett()});
   num($("sal"),v=>S.salary=v);num($("dbt"),v=>S.debt=v);
   document.querySelectorAll("[data-cn]").forEach(el=>el.addEventListener("change",()=>{S.cats[+el.dataset.cn].n=el.value.trim()||"Nomsiz";save()}));
@@ -695,7 +696,7 @@ function drawSheet(){
   const d=$("del");if(d)d.onclick=()=>{const i=S.tx.findIndex(t=>t.id===F.id),old=S.tx[i];S.tx.splice(i,1);save();closeSheet();render();toast("O'chirildi",()=>{S.tx.push(old);save();render()})};
   hint();
 }
-function closeSheet(){$("sheet").classList.remove("on");try{typeof stopRec==="function"&&recOn&&stopRec()}catch(e){}}
+function closeSheet(){$("sheet").classList.remove("on");try{if(recOn){if(mrec&&mrec.state==="recording")stopG(true);else stopRec()}}catch(e){}}
 $("bd").onclick=closeSheet;
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeSheet()});
 
@@ -773,6 +774,20 @@ document.addEventListener("visibilitychange",()=>{
   if(document.hidden)hiddenAt=Date.now();
   else if(hiddenAt&&Date.now()-hiddenAt>=(SEC.after??60)*1000&&!$("lock").classList.contains("on")){closeSheet();showLock("unlock");setTimeout(tryBio,300)}
 });
+function voiceCard(){
+  const box=$("voicebox");if(!box)return;const k=gkey();
+  box.innerHTML=`<div class="card"><h2>O'zbekcha ovozli yozish<small>${k?"Ulangan ✓":"Ulanmagan"}</small></h2>
+   <p class="lab" style="margin:0 0 10px">iPhone diktovkasi o'zbek tilini bilmaydi. Shuning uchun ilova ovozingizni <b>Groq</b> xizmatidagi <b>Whisper</b> modeliga yuboradi: u o'zbekchani tushunadi. Xizmat bepul, faqat bir martalik kalit kerak.</p>
+   ${k?`<div class="row2"><span>Kalit</span><b>${esc(k.slice(0,7))}••••${esc(k.slice(-4))}</b></div><div class="btns" style="margin-top:8px"><button class="btn ghost" id="gtest">Tekshirish</button><button class="btn red" id="gdel">O'chirish</button></div>`
+   :`<ol class="lab" style="margin:0 0 10px;padding-left:18px;line-height:1.7"><li><a href="https://console.groq.com/keys" target="_blank" rel="noopener" style="color:var(--co2)">console.groq.com/keys</a> saytini oching</li><li>Google akkaunt bilan kiring (bepul, karta so'ramaydi)</li><li><b>Create API Key</b> → nom: Byudjet → <b>Submit</b></li><li>Chiqqan kalitni (gsk_ bilan boshlanadi) nusxalab, pastga joylang</li></ol>
+   <input id="gin" placeholder="gsk_..." autocomplete="off" autocapitalize="off" spellcheck="false" style="font-family:monospace;margin-bottom:8px"><button class="btn" id="gsave">Saqlash va tekshirish</button>`}
+   <p class="lab" style="margin:10px 0 0">Faqat siz yozib olgan qisqa ovoz yuboriladi, xarajatlaringiz yuborilmaydi. Kalit faqat shu telefonda saqlanadi va zaxira faylga tushmaydi.</p></div>`;
+  const test=async key=>{const r=await fetch("https://api.groq.com/openai/v1/models",{headers:{Authorization:"Bearer "+key}});return r.ok};
+  const sv=$("gsave");if(sv)sv.onclick=async()=>{const v=$("gin").value.trim();if(!/^gsk_\w{20,}$/.test(v)){toast("Kalit gsk_ bilan boshlanishi kerak");return}
+    sv.disabled=true;sv.textContent="Tekshirilmoqda...";try{if(await test(v)){localStorage.setItem(GK,v);toast("Ulandi! Endi o'zbekcha gapirishingiz mumkin 🎤");voiceCard()}else{toast("Kalit ishlamadi — qayta nusxalang")}}catch(e){toast("Internet yo'q yoki ulanib bo'lmadi")}sv.disabled=false;sv.textContent="Saqlash va tekshirish"};
+  const ts=$("gtest");if(ts)ts.onclick=async()=>{try{toast(await test(k)?"Kalit ishlayapti ✓":"Kalit ishlamayapti — yangisini kiriting")}catch(e){toast("Internet yo'q")}};
+  const dl=$("gdel");if(dl)dl.onclick=()=>{try{localStorage.removeItem(GK)}catch(e){}toast("Kalit o'chirildi");voiceCard()};
+}
 async function secCard(){
   const box=$("secbox");if(!box)return;const can=await bioOK();
   box.innerHTML=`<div class="card"><h2>Himoya<small>${SEC.pin?"Yoqilgan 🔒":"O'chirilgan"}</small></h2>
@@ -832,8 +847,10 @@ function guessCat(words,full){
   for(const [id,keys] of Object.entries(KW)){if(!S.cats.some(c=>c.id===id))continue;if(keys.some(k=>words.some(w=>w.startsWith(k))))return id}
   return null;
 }
+const UZC={а:"a",б:"b",в:"v",г:"g",д:"d",е:"e",ё:"yo",ж:"j",з:"z",и:"i",й:"y",к:"k",л:"l",м:"m",н:"n",о:"o",п:"p",р:"r",с:"s",т:"t",у:"u",ф:"f",х:"x",ц:"s",ч:"ch",ш:"sh",щ:"sh",ъ:"'",ь:"",э:"e",ю:"yu",я:"ya",ў:"o'",қ:"q",ғ:"g'",ҳ:"h",ы:"i"};
+const uzLat=t=>/[ўқғҳ]|минг|сўм/.test(t)?t.replace(/[а-яёўқғҳ]/g,c=>UZC[c]??c):t;
 function parseSmart(text){
-  const t=normT(text);if(!t)return[];
+  const t=uzLat(normT(text));if(!t)return[];
   let dOff=0;if(/\b(kecha|вчера)\b/.test(t))dOff=-1;if(/(o'tgan kuni|otgan kuni|позавчера)/.test(t))dOff=-2;
   const toks=t.replace(/[.!?](?=\s|$)/g," ").split(/\s*[,;\n]\s+|\s+(?:va|и)\s+|\s*;\s*|\n/).flatMap((seg,si)=>[...seg.split(" ").filter(Boolean),"§"]);
   // group into items: an item = words + amount tokens; boundary after an amount when a non-number word follows
@@ -872,18 +889,19 @@ const useMic=()=>SR&&!(IOS&&STANDALONE)&&!srBroken;
 let rec=null,recOn=false,SM={text:"",items:[],lang:(()=>{try{return localStorage.getItem("byudjet-lang")||"uz-UZ"}catch(e){return"uz-UZ"}})()};
 function smartSheet(autoMic){
   SM.text="";SM.items=[];drawSmart();$("sheet").classList.add("on");
-  if(autoMic&&useMic())startRec();else{const t=$("smt");if(t)t.focus()}
+  const vm=vmode();if(autoMic&&vm==="groq")startG();else if(autoMic&&vm==="sr")startRec();else{const t=$("smt");if(t)t.focus()}
 }
 function drawSmart(){
   const allCats=[...S.cats,...IN_CATS];
   $("pn").innerHTML=`<div class="grab"></div>
   <h2 style="margin:0 0 4px;font-size:18px">Ovoz yoki matn bilan yozish</h2>
   <p class="lab" style="margin:0 0 12px">Masalan: <i>"bozorga 150 ming, svet 120 ming"</i>, <i>"kecha taksi 25 ming"</i> yoki <i>"kassadan 2 mln oldim"</i></p>
-  ${useMic()?`<div style="display:flex;flex-direction:column;align-items:center;gap:8px;margin:6px 0 12px"><button class="mic ${recOn?"on":""}" id="mic" aria-label="Gapirish"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg></button>
-   <div class="lab" id="mics">${recOn?"Gapiring... tugatgach to'xtaydi":"Bosing va gapiring"}</div>
+  ${vmode()!=="kbd"?`<div style="display:flex;flex-direction:column;align-items:center;gap:8px;margin:6px 0 12px"><button class="mic ${recOn?"on":""}" id="mic" aria-label="Gapirish"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg></button>
+   <div class="lab" id="mics" style="text-align:center">${recOn?"Gapiring...":vmode()==="groq"?"Bosing, gapiring, keyin yana bosing":"Bosing va gapiring"}</div>
    <div class="seg" style="width:200px;margin:0"><button data-lg="uz-UZ" class="${SM.lang==="uz-UZ"?"on":""}">O'zbek</button><button data-lg="ru-RU" class="${SM.lang==="ru-RU"?"on":""}">Русский</button></div></div>`
    :`<div class="dict"><div class="dmic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg></div><div><b>Klaviatura mikrofoni bilan gapiring</b><span>Pastdagi maydon bosilganda klaviatura ochiladi. Klaviaturaning pastki o'ng burchagidagi <b>🎤</b> tugmasini bosing va gapiring — ilova o'zi tushunib, yozuvlarga ajratadi.</span></div></div>
    ${IOS?`<details class="lab" style="margin:0 0 10px"><summary style="cursor:pointer;color:var(--co2)">🎤 tugmasi klaviaturada yo'qmi?</summary><p style="margin:6px 0 0">iPhone: <b>Sozlamalar → Umumiy → Klaviatura → Diktovka</b>ni yoqing. Agar o'zbek tili diktovkada bo'lmasa, klaviaturani rus tiliga o'tkazib, ruscha gapiring: "магазин 150 тысяч" — ilova buni ham tushunadi.</p></details>`:""}
+   ${canRecord()?`<button class="btn sm" id="gset" style="width:100%;margin-bottom:10px">🇺🇿 O'zbekcha ovozni yoqish (bepul)</button>`:""}
    ${SR&&srBroken?`<button class="btn ghost sm" id="srtry" style="width:100%;margin-bottom:10px">Ovozni tanishni qayta sinash</button>`:""}`}
   <textarea id="smt" rows="2" placeholder="Yozing yoki gapiring..." style="font:16px Inter,sans-serif;width:100%;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--bg);color:var(--ink);resize:vertical">${esc(SM.text)}</textarea>
   <div id="smi" style="margin-top:10px">${SM.items.length?SM.items.map((it,i)=>`<div class="smrow"><select data-si="${i}" aria-label="Kategoriya">${(it.k==="in"?[...IN_CATS,...S.cats.filter(c=>c.t==="save")]:S.cats).map(c=>`<option value="${c.id}" ${c.id===it.cat?"selected":""}>${esc(c.n)}${it.k==="in"&&c.t==="save"?"dan olindi":""}</option>`).join("")}</select><input class="n" inputmode="numeric" data-sa="${i}" value="${f(it.a)}" aria-label="Summa"><button class="x" data-sx="${i}" aria-label="O'chirish">×</button><span class="lab" style="grid-column:1/-1">${it.k==="in"?"Kirim":"Chiqim"} · ${dfmt(it.d)}${it.note?" · "+esc(it.note):""}</span></div>`).join(""):SM.text?`<p class="lab">Summa topilmadi. Masalan: "non 15 ming".</p>`:""}</div>
@@ -894,7 +912,8 @@ function drawSmart(){
 }
 function drawItems(){const keep=$("smt").value,pos=$("smt").selectionStart;drawSmart();const t=$("smt");t.value=keep;t.focus();try{t.setSelectionRange(pos,pos)}catch(e){}}
 function bindSmart(){
-  const m=$("mic");if(m)m.onclick=()=>recOn?stopRec():startRec();
+  const m=$("mic");if(m)m.onclick=()=>vmode()==="groq"?(recOn?stopG():startG()):(recOn?stopRec():startRec());
+  const gs=$("gset");if(gs)gs.onclick=()=>{closeSheet();go("set");setTimeout(()=>{const v=$("voicebox");if(v)v.scrollIntoView({behavior:"smooth"})},150)};
   const tr=$("srtry");if(tr)tr.onclick=()=>{srBroken=false;try{localStorage.removeItem("byudjet-sr-off")}catch(e){}drawSmart();if(useMic())startRec()};
   document.querySelectorAll("[data-lg]").forEach(b=>b.onclick=()=>{SM.lang=b.dataset.lg;try{localStorage.setItem("byudjet-lang",SM.lang)}catch(e){}drawSmart()});
   document.querySelectorAll("[data-si]").forEach(el=>el.onchange=()=>{SM.items[+el.dataset.si].cat=el.value});
@@ -905,7 +924,44 @@ function bindSmart(){
     cur=items[0].d.slice(0,7);save();closeSheet();render();
     const overs=items.filter(x=>{const c=cat(x.cat),s=stats(x.d.slice(0,7));return x.k!=="in"&&c.plan&&(s.by[c.id]||0)>c.plan});
     toast(overs.length?`⚠ ${cat(overs[0].cat).n} rejadan oshdi`:`${ids.length} ta yozuv qo'shildi`,()=>{S.tx=S.tx.filter(t=>!ids.includes(t.id));save();render()})};
-  $("smcl").onclick=()=>{stopRec();closeSheet()};
+  $("smcl").onclick=()=>closeSheet();
+}
+const GK="byudjet-groq";
+const gkey=()=>{try{return localStorage.getItem(GK)||""}catch(e){return""}};
+const canRecord=()=>!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.MediaRecorder);
+const vmode=()=>gkey()&&canRecord()?"groq":useMic()?"sr":"kbd";
+let mrec=null,chunks=[],gstream=null,gTimer=null,gT0=0,gDiscard=false,gBusy=false;
+function micMsg(h){const m=$("mics");if(m)m.innerHTML=h}
+function startG(){
+  if(gBusy)return;gDiscard=false;
+  navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}}).then(st=>{
+    gstream=st;const mt=["audio/mp4","audio/webm;codecs=opus","audio/webm","audio/aac"].find(t=>MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(t))||"";
+    mrec=new MediaRecorder(st,mt?{mimeType:mt}:{});chunks=[];
+    mrec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
+    mrec.onstop=()=>{gstream&&gstream.getTracks().forEach(t=>t.stop());if(!gDiscard)sendG()};
+    mrec.start();recOn=true;gT0=Date.now();const m=$("mic");if(m)m.classList.add("on");
+    const tick=()=>{const s=Math.floor((Date.now()-gT0)/1000);micMsg(`🔴 ${Math.floor(s/60)}:${pad(s%60)} · gapirib bo'lgach <b>yana bosing</b>`);if(s>=40)stopG()};tick();gTimer=setInterval(tick,500);
+  }).catch(e=>{recOn=false;micMsg(e&&e.name==="NotAllowedError"?"Mikrofonga ruxsat berilmadi. iPhone: <b>Sozlamalar → Safari → Mikrofon → Ruxsat</b>, keyin ilovani qayta oching":"Mikrofonni ochib bo'lmadi")});
+}
+function stopG(discard){gDiscard=!!discard;clearInterval(gTimer);recOn=false;const m=$("mic");if(m)m.classList.remove("on");try{if(mrec&&mrec.state!=="inactive")mrec.stop();else gstream&&gstream.getTracks().forEach(t=>t.stop())}catch(e){}}
+async function sendG(){
+  const type=(mrec&&mrec.mimeType)||(chunks[0]&&chunks[0].type)||"audio/webm",blob=new Blob(chunks,{type});
+  if(blob.size<2000||Date.now()-gT0<700){micMsg("Juda qisqa. Bosing, gapiring, keyin yana bosing.");return}
+  const ext=/mp4|aac|m4a/.test(type)?"m4a":/ogg/.test(type)?"ogg":"webm";
+  const fd=new FormData();fd.append("file",blob,"ovoz."+ext);fd.append("model","whisper-large-v3");fd.append("language",SM.lang.slice(0,2));fd.append("temperature","0");fd.append("response_format","json");
+  fd.append("prompt",SM.lang==="uz-UZ"?"Bozorga 150 ming so'm. Svet 120 ming, suv 80 ming. Kvartira 2 million 700 ming. Taksi 25 ming. Kassadan 2 mln oldim. Non, go'sht, dori, kafe.":"Магазин 150 тысяч. Свет 120 тысяч. Такси 25 тысяч. Квартира 2 миллиона 700 тысяч.");
+  gBusy=true;micMsg("⏳ Tushunilmoqda...");const m=$("mic");if(m)m.disabled=true;
+  try{
+    const r=await fetch("https://api.groq.com/openai/v1/audio/transcriptions",{method:"POST",headers:{Authorization:"Bearer "+gkey()},body:fd});
+    if(r.status===401)throw new Error("Kalit noto'g'ri yoki o'chirilgan. Sozlamalarda yangisini kiriting.");
+    if(r.status===429)throw new Error("Bepul limit vaqtincha tugadi, bir daqiqadan keyin urinib ko'ring.");
+    if(!r.ok)throw new Error("Xizmat javob bermadi ("+r.status+").");
+    const j=await r.json();const txt=String(j.text||"").trim().replace(/[.!]+$/,"");
+    if(!txt)throw new Error("Hech narsa eshitilmadi, yana urinib ko'ring.");
+    SM.text=(SM.text?SM.text.trim()+", ":"")+txt;SM.items=parseSmart(SM.text);drawSmart();const t=$("smt");if(t)t.value=SM.text;
+    micMsg(SM.items.length?"✓ Tayyor. Tekshiring va qo'shing yoki yana gapiring":"Summa topilmadi — matnni to'g'rilang yoki qayta gapiring");
+  }catch(e){micMsg(esc(e.message==="Failed to fetch"?"Internet yo'q yoki ulanish uzildi.":e.message))}
+  finally{gBusy=false;const m2=$("mic");if(m2)m2.disabled=false}
 }
 function startRec(){
   if(!SR)return;try{rec&&rec.abort()}catch(e){}
