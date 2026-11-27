@@ -775,8 +775,8 @@ document.addEventListener("visibilitychange",()=>{
   else if(hiddenAt&&Date.now()-hiddenAt>=(SEC.after??60)*1000&&!$("lock").classList.contains("on")){closeSheet();showLock("unlock");setTimeout(tryBio,300)}
 });
 function voiceCard(){
-  const box=$("voicebox");if(!box)return;const k=gkey();
-  box.innerHTML=`<div class="card"><h2>O'zbekcha ovozli yozish<small>${k?"Ulangan ✓":"Ulanmagan"}</small></h2>
+  const box=$("voicebox");if(!box)return;const k=gkey();if(!k){box.innerHTML="";return}
+  box.innerHTML=`<div class="card"><h2>Whisper ovoz xizmati<small>${k?"Ulangan ✓":"Ulanmagan"}</small></h2>
    <p class="lab" style="margin:0 0 10px">iPhone diktovkasi o'zbek tilini bilmaydi. Shuning uchun ilova ovozingizni <b>Groq</b> xizmatidagi <b>Whisper</b> modeliga yuboradi: u o'zbekchani tushunadi. Xizmat bepul, faqat bir martalik kalit kerak.</p>
    ${k?`<div class="row2"><span>Kalit</span><b>${esc(k.slice(0,7))}••••${esc(k.slice(-4))}</b></div><div class="btns" style="margin-top:8px"><button class="btn ghost" id="gtest">Tekshirish</button><button class="btn red" id="gdel">O'chirish</button></div>`
    :`<ol class="lab" style="margin:0 0 10px;padding-left:18px;line-height:1.7"><li><a href="https://console.groq.com/keys" target="_blank" rel="noopener" style="color:var(--co2)">console.groq.com/keys</a> saytini oching</li><li>Google akkaunt bilan kiring (bepul, karta so'ramaydi)</li><li><b>Create API Key</b> → nom: Byudjet → <b>Submit</b></li><li>Chiqqan kalitni (gsk_ bilan boshlanadi) nusxalab, pastga joylang</li></ol>
@@ -804,27 +804,28 @@ async function secCard(){
 }
 
 /* ---------- SMART TEXT PARSER ---------- */
-const normT=t=>String(t).toLowerCase().replace(/[ʻʼ’‘`´]/g,"'").replace(/ё/g,"е").replace(/(\d)\s*(ming|mln|млн|тыс|k)\b/g,"$1 $2").replace(/(\d)([a-zа-я'])/g,"$1 $2").replace(/\s+/g," ").trim();
+const normT=t=>String(t).toLowerCase().replace(/(\d)[.,\u00a0\u202f ](?=\d{3}(\D|$))/g,"$1").replace(/тыс\./g,"тыс ").replace(/млн\./g,"млн ").replace(/₽/g," ₽").replace(/[ʻʼ’‘`´]/g,"'").replace(/ё/g,"е").replace(/(\d)\s*(ming|mln|млн|тыс|k)\b/g,"$1 $2").replace(/(\d)([a-zа-я'])/g,"$1 $2").replace(/\s+/g," ").trim();
 const NUMW={nol:0,bir:1,ikki:2,uch:3,"to'rt":4,tort:4,besh:5,olti:6,yetti:7,sakkiz:8,"to'qqiz":9,toqqiz:9,"o'n":10,yigirma:20,"o'ttiz":30,ottiz:30,qirq:40,ellik:50,oltmish:60,yetmish:70,sakson:80,"to'qson":90,toqson:90,
-  один:1,одна:1,два:2,две:2,три:3,четыре:4,пять:5,шесть:6,семь:7,восемь:8,девять:9,десять:10,двадцать:20,тридцать:30,сорок:40,пятьдесят:50,шестьдесят:60,семьдесят:70,восемьдесят:80,девяносто:90,сто:100,двести:200,триста:300,четыреста:400,пятьсот:500,шестьсот:600,семьсот:700,восемьсот:800,девятьсот:900};
+  один:1,одна:1,два:2,две:2,три:3,четыре:4,пять:5,шесть:6,семь:7,восемь:8,девять:9,десять:10,двадцать:20,тридцать:30,сорок:40,пятьдесят:50,шестьдесят:60,семьдесят:70,восемьдесят:80,девяносто:90,одиннадцать:11,двенадцать:12,тринадцать:13,четырнадцать:14,пятнадцать:15,шестнадцать:16,семнадцать:17,восемнадцать:18,девятнадцать:19,сто:100,двести:200,триста:300,четыреста:400,пятьсот:500,шестьсот:600,семьсот:700,восемьсот:800,девятьсот:900};
 const HUND={yuz:100};
-const MULT={ming:1e3,k:1e3,тыс:1e3,тысяч:1e3,тысяча:1e3,тысячи:1e3,mln:1e6,million:1e6,millon:1e6,milyon:1e6,миллион:1e6,миллиона:1e6,миллионов:1e6,млн:1e6,mlrd:1e9};
-const HALF=["yarim","половина","полтора"];
-const isNumTok=w=>/^\d+([.,]\d+)?$/.test(w)||w in NUMW||w in HUND||w in MULT||HALF.includes(w)||/^(so'm|som|sum|сум|so'mga|somga|сумов|сума)$/.test(w);
+const MULT={ming:1e3,k:1e3,тыщ:1e3,тысячу:1e3,тыс:1e3,тысяч:1e3,тысяча:1e3,тысячи:1e3,mln:1e6,million:1e6,millon:1e6,milyon:1e6,миллион:1e6,миллиона:1e6,миллионов:1e6,млн:1e6,mlrd:1e9};
+const HALF=["yarim","половина","полтора","полторы"];
+const CUR=/^(so'm|som|sum|сум|so'mga|somga|сумов|сума|руб|рублей|рубля|₽)$/;
+const isNumTok=w=>/^\d+([.,]\d+)?$/.test(w)||w in NUMW||w in HUND||w in MULT||HALF.includes(w)||CUR.test(w);
 const KW={
- food:["bozor","oziq","ovqat","non","go'sht","gosht","sut","qatiq","tuxum","meva","sabzavot","kartoshka","piyoz","guruch","yog'","shakar","choy","market","korzinka","makro","havas","supermarket","magazin","do'kon","dokon","mahsulot","tushlik","nonushta","kechki","osh","somsa","продукт","базар","магазин","хлеб","мясо","еда","молоко"],
- elec:["svet","elektr","tok","свет","электр"],
- water:["suv","вода","воду"],
+ food:["bozor","oziq","ovqat","non","go'sht","gosht","sut","meva","market","korzinka","makro","havas","supermarket","magazin","do'kon","dokon","tushlik","продукт","магазин","хлеб","мяс","молок","овощ","фрукт","базар","еда","еду","обед","ужин","завтрак","корзинк","макро","супермаркет","яйц","куриц","сахар","масл","рынок","рынк"],
+ elec:["svet","elektr","свет","электр"],
+ water:["suv","вод"],
  trash:["musor","chiqindi","мусор"],
- phone:["telefon","internet","paynet","uzmobile","beeline","ucell","mobiuz","aloqa","связь","интернет","телефон"],
- rent:["kvartira","ijara","аренда","квартира"],
- kassa:["kassa","касса"],
- debt:["kredit","bank","кредит"],
- misc:["dori","apteka","sovun","shampun","maishiy","xo'jalik","taksi","yandex","avtobus","metro","benzin","propan","metan","yo'l","аптека","лекарств","такси","бензин","проезд"],
- pers:["kiyim","kafe","restoran","kino","sovg'a","sovga","tug'ilgan","to'y","sartarosh","soch","kosmetika","o'yin","кафе","ресторан","одежда","подарок","кино"],
- main:["jamg'arma","jamgarma","копил"],res:["zaxira","запас"]
+ phone:["telefon","internet","paynet","uzmobile","beeline","ucell","mobiuz","интернет","телефон","связ","мобил"],
+ rent:["kvartira","ijara","квартир","аренд"],
+ kassa:["kassa","касс"],
+ debt:["kredit","кредит","долг","банк"],
+ misc:["dori","apteka","taksi","benzin","metro","аптек","лекарств","таблет","такси","бензин","заправк","проезд","метро","автобус","хозтовар","мыл","шампун","порошок"],
+ pers:["kiyim","kafe","restoran","kino","кафе","ресторан","одежд","обув","подар","кино","парикмахер","стрижк","косметик","развлечен","кофе"],
+ main:["jamg'arma","копил","накоплен","сбережен"],res:["zaxira","запас","резерв","подушк"]
 };
-const STOP=new Set(["ga","uchun","bilan","ham","edi","qildim","berdim","to'ladim","toladim","ketdi","sarfladim","oldim","ishlatdim","на","за","потратил","потратила","купил","купила","заплатил","и","va","so'm","som","sum","сум"]);
+const STOP=new Set(["в","во","для","потратила","оплатил","оплатила","отдал","отдала","рублей","руб","сегодня","это","ещё","еще","ga","uchun","bilan","ham","edi","qildim","berdim","to'ladim","toladim","ketdi","sarfladim","oldim","ishlatdim","на","за","потратил","потратила","купил","купила","заплатил","и","va","so'm","som","sum","сум"]);
 function amountOf(toks){
   let total=0,cur=0,used=[],lastDigit=false,hasMult=false;
   toks.forEach((w,i)=>{
@@ -833,9 +834,9 @@ function amountOf(toks){
     lastDigit=false;
     if(w in NUMW){cur+=NUMW[w];used.push(i)}
     else if(w in HUND){cur=(cur||1)*100;used.push(i)}
-    else if(HALF.includes(w)){cur+=w==="полтора"?1.5:.5;used.push(i)}
+    else if(HALF.includes(w)){cur+=w==="полтора"||w==="полторы"?1.5:.5;used.push(i)}
     else if(w in MULT){total+=(cur||1)*MULT[w];cur=0;hasMult=true;used.push(i)}
-    else if(/^(so'm|som|sum|сум|so'mga|somga|сумов|сума)$/.test(w))used.push(i);
+    else if(CUR.test(w))used.push(i);
   });
   total+=cur;
   if(total>0&&total<1000&&!hasMult)total*=1000;
@@ -851,7 +852,7 @@ const UZC={а:"a",б:"b",в:"v",г:"g",д:"d",е:"e",ё:"yo",ж:"j",з:"z",и:"i
 const uzLat=t=>/[ўқғҳ]|минг|сўм/.test(t)?t.replace(/[а-яёўқғҳ]/g,c=>UZC[c]??c):t;
 function parseSmart(text){
   const t=uzLat(normT(text));if(!t)return[];
-  let dOff=0;if(/\b(kecha|вчера)\b/.test(t))dOff=-1;if(/(o'tgan kuni|otgan kuni|позавчера)/.test(t))dOff=-2;
+  let dOff=0;if(/(^|\s)(kecha|вчера)(\s|$)/.test(t))dOff=-1;if(/(o'tgan kuni|otgan kuni|позавчера)/.test(t))dOff=-2;
   const toks=t.replace(/[.!?](?=\s|$)/g," ").split(/\s*[,;\n]\s+|\s+(?:va|и)\s+|\s*;\s*|\n/).flatMap((seg,si)=>[...seg.split(" ").filter(Boolean),"§"]);
   // group into items: an item = words + amount tokens; boundary after an amount when a non-number word follows
   const items=[];let curI={w:[]};let seenAmt=false,prevNum=false;
@@ -859,21 +860,21 @@ function parseSmart(text){
     if(w==="§"){items.push(curI);curI={w:[]};seenAmt=false;prevNum=false;return}
     const num=isNumTok(w);
     if(!num&&seenAmt&&prevNum){items.push(curI);curI={w:[]};seenAmt=false}
-    curI.w.push(w);if(num&&!/^(so'm|som|sum|сум|so'mga|somga)$/.test(w))seenAmt=true;prevNum=num;
+    curI.w.push(w);if(num&&!CUR.test(w))seenAmt=true;prevNum=num;
   });
   items.push(curI);
   const out=[];
   items.filter(x=>x.w.length).forEach(x=>{
     const {a,used}=amountOf(x.w);
-    const words=x.w.filter((w,i)=>!used.includes(i)&&!/^(kecha|bugun|вчера|сегодня)$/.test(w));
+    const words=x.w.filter((w,i)=>!used.includes(i)&&!/^(kecha|bugun|вчера|сегодня|позавчера)$/.test(w));
     if(!a){if(out.length&&words.length)out[out.length-1].words.push(...words);else if(words.length)out.push({a:0,words});return}
     out.push({a,words});
   });
   return out.filter(o=>o.a>0).map(o=>{
     const w=o.words;const j=" "+w.join(" ")+" ";
     let k="out",c=guessCat(w,t);
-    if(/(kirim|daromad|maosh|bonus|premiya|зарплат|доход|премия)/.test(j)){k="in";c="inc"}
-    if(/(kassa|касса)/.test(j)&&/(oldim|olindi|kassadan|получил|tushdi)/.test(j)){k="in";c="kin"}
+    if(/(kirim|daromad|maosh|bonus|premiya|зарплат|доход|преми|приход|подработк)/.test(j)){k="in";c="inc"}
+    if(/(kassa|касс)/.test(j)&&/(oldim|olindi|kassadan|получил|забрал|взял|из касс|tushdi)/.test(j)){k="in";c="kin"}
     if(!c)c=lastCat();
     const note=w.filter(x=>!STOP.has(x)&&x.length>1).join(" ");
     return{k,cat:c,a:o.a,note:note?note[0].toUpperCase()+note.slice(1):"",d:addDays(today(),dOff)};
@@ -884,9 +885,11 @@ function parseSmart(text){
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 const IOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
 const STANDALONE=navigator.standalone===true||(window.matchMedia&&matchMedia("(display-mode: standalone)").matches);
-let srBroken=(()=>{try{return localStorage.getItem("byudjet-sr-off")==="1"}catch(e){return false}})();
-const useMic=()=>SR&&!(IOS&&STANDALONE)&&!srBroken;
-let rec=null,recOn=false,SM={text:"",items:[],lang:(()=>{try{return localStorage.getItem("byudjet-lang")||"uz-UZ"}catch(e){return"uz-UZ"}})()};
+let srBrokenX=(()=>{try{if(!localStorage.getItem("byudjet-ru")){localStorage.removeItem("byudjet-sr-off");localStorage.setItem("byudjet-ru","1")}return localStorage.getItem("byudjet-sr-off")==="1"}catch(e){return false}})();
+let srBroken=srBrokenX;
+const useMic=()=>SR&&!srBroken;
+let rec=null,recOn=false,SM={text:"",items:[],lang:"ru-RU"};
+try{if(!localStorage.getItem("byudjet-ru")){localStorage.removeItem("byudjet-sr-off");localStorage.setItem("byudjet-ru","1")}}catch(e){}
 function smartSheet(autoMic){
   SM.text="";SM.items=[];drawSmart();$("sheet").classList.add("on");
   const vm=vmode();if(autoMic&&vm==="groq")startG();else if(autoMic&&vm==="sr")startRec();else{const t=$("smt");if(t)t.focus()}
@@ -895,15 +898,11 @@ function drawSmart(){
   const allCats=[...S.cats,...IN_CATS];
   $("pn").innerHTML=`<div class="grab"></div>
   <h2 style="margin:0 0 4px;font-size:18px">Ovoz yoki matn bilan yozish</h2>
-  <p class="lab" style="margin:0 0 12px">Masalan: <i>"bozorga 150 ming, svet 120 ming"</i>, <i>"kecha taksi 25 ming"</i> yoki <i>"kassadan 2 mln oldim"</i></p>
-  ${vmode()==="needkey"?`<div class="dict" style="flex-direction:column;align-items:stretch"><b>🇺🇿 O'zbekcha ovoz uchun bir martalik sozlash kerak</b><span>iPhone o'zbek tilini tanimaydi. Bepul Whisper kalitini ulang (2 daqiqa) — shundan keyin o'zbekcha gapirsangiz, ilova tushunadi. Hozircha <b>Русский</b>ni tanlab, ruscha gapirsangiz ham bo'ladi.</span><button class="btn" id="gset2" style="margin-top:10px">Kalitni ulash</button></div>
-   <div class="seg" style="width:200px;margin:0 auto 12px"><button data-lg="uz-UZ" class="on">O'zbek</button><button data-lg="ru-RU">Русский</button></div>`
-  :vmode()!=="kbd"?`<div style="display:flex;flex-direction:column;align-items:center;gap:8px;margin:6px 0 12px"><button class="mic ${recOn?"on":""}" id="mic" aria-label="Gapirish"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg></button>
-   <div class="lab" id="mics" style="text-align:center">${recOn?"Gapiring...":vmode()==="groq"?"Bosing, gapiring, keyin yana bosing":"Bosing va gapiring"}</div>
-   <div class="seg" style="width:200px;margin:0"><button data-lg="uz-UZ" class="${SM.lang==="uz-UZ"?"on":""}">O'zbek</button><button data-lg="ru-RU" class="${SM.lang==="ru-RU"?"on":""}">Русский</button></div></div>`
-   :`<div class="dict"><div class="dmic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg></div><div><b>Klaviatura mikrofoni bilan gapiring</b><span>Pastdagi maydon bosilganda klaviatura ochiladi. Klaviaturaning pastki o'ng burchagidagi <b>🎤</b> tugmasini bosing va gapiring — ilova o'zi tushunib, yozuvlarga ajratadi.</span></div></div>
+  <p class="lab" style="margin:0 0 12px">Ruscha gapiring, masalan: <i>"продукты 150 тысяч, свет 120 тысяч"</i>, <i>"вчера такси 25 тысяч"</i> yoki <i>"из кассы получил 2 миллиона"</i></p>
+  ${vmode()!=="kbd"?`<div style="display:flex;flex-direction:column;align-items:center;gap:8px;margin:6px 0 12px"><button class="mic ${recOn?"on":""}" id="mic" aria-label="Gapirish"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg></button>
+   <div class="lab" id="mics" style="text-align:center">${recOn?"Gapiring...":vmode()==="groq"?"Bosing, gapiring, keyin yana bosing":"Bosing va gapiring"}</div></div>`
+   :`<div class="dict"><div class="dmic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg></div><div><b>Klaviatura mikrofoni bilan ruscha gapiring</b><span>Pastdagi maydonni bosing, klaviaturani <b>rus tiliga</b> o'tkazing va <b>🎤</b> tugmasini bosib gapiring — ilova o'zi tushunib, yozuvlarga ajratadi.</span></div></div>
    ${IOS?`<details class="lab" style="margin:0 0 10px"><summary style="cursor:pointer;color:var(--co2)">🎤 tugmasi klaviaturada yo'qmi?</summary><p style="margin:6px 0 0">iPhone: <b>Sozlamalar → Umumiy → Klaviatura → Diktovka</b>ni yoqing. Agar o'zbek tili diktovkada bo'lmasa, klaviaturani rus tiliga o'tkazib, ruscha gapiring: "магазин 150 тысяч" — ilova buni ham tushunadi.</p></details>`:""}
-   ${canRecord()?`<button class="btn sm" id="gset" style="width:100%;margin-bottom:10px">🇺🇿 O'zbekcha ovozni yoqish (bepul)</button>`:""}
    ${SR&&srBroken?`<button class="btn ghost sm" id="srtry" style="width:100%;margin-bottom:10px">Ovozni tanishni qayta sinash</button>`:""}`}
   <textarea id="smt" rows="2" placeholder="Yozing yoki gapiring..." style="font:16px Inter,sans-serif;width:100%;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--bg);color:var(--ink);resize:vertical">${esc(SM.text)}</textarea>
   <div id="smi" style="margin-top:10px">${SM.items.length?SM.items.map((it,i)=>`<div class="smrow"><select data-si="${i}" aria-label="Kategoriya">${(it.k==="in"?[...IN_CATS,...S.cats.filter(c=>c.t==="save")]:S.cats).map(c=>`<option value="${c.id}" ${c.id===it.cat?"selected":""}>${esc(c.n)}${it.k==="in"&&c.t==="save"?"dan olindi":""}</option>`).join("")}</select><input class="n" inputmode="numeric" data-sa="${i}" value="${f(it.a)}" aria-label="Summa"><button class="x" data-sx="${i}" aria-label="O'chirish">×</button><span class="lab" style="grid-column:1/-1">${it.k==="in"?"Kirim":"Chiqim"} · ${dfmt(it.d)}${it.note?" · "+esc(it.note):""}</span></div>`).join(""):SM.text?`<p class="lab">Summa topilmadi. Masalan: "non 15 ming".</p>`:""}</div>
@@ -932,7 +931,7 @@ function bindSmart(){
 const GK="byudjet-groq";
 const gkey=()=>{try{return localStorage.getItem(GK)||""}catch(e){return""}};
 const canRecord=()=>!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.MediaRecorder);
-const vmode=()=>gkey()&&canRecord()?"groq":SM.lang==="uz-UZ"&&IOS?"needkey":useMic()?"sr":"kbd";
+const vmode=()=>gkey()&&canRecord()?"groq":useMic()?"sr":"kbd";
 let mrec=null,chunks=[],gstream=null,gTimer=null,gT0=0,gDiscard=false,gBusy=false;
 function micMsg(h){const m=$("mics");if(m)m.innerHTML=h}
 function startG(){
