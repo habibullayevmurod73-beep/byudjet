@@ -2,7 +2,7 @@
 <html lang="uz">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#1240e0">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -22,7 +22,8 @@
    LAYOUT: phone-first shell: sticky month header, stacked cards, bottom tab bar with central +. */
 :root{--nf:"Space Grotesk",Inter,system-ui,sans-serif;--bg:#f3f5fb;--card:#fff;--ink:#0b0f1a;--mut:#5d6579;--line:#e3e8f4;--zone:#eef2ff;--co:#1240e0;--co2:#1240e0;--red:#e11d48;--grn:#0e9f6e;--amb:#d97706;--sh:0 1px 2px rgba(16,24,64,.05),0 8px 24px rgba(16,24,64,.07)}
 @media(prefers-color-scheme:dark){:root{--bg:#090c16;--card:#121729;--ink:#e8ecf8;--mut:#9aa3b8;--line:#232b45;--zone:#18213f;--co2:#8ba3ff;--red:#fb7185;--grn:#34d399;--amb:#fbbf24;--sh:none}}
-*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,sans-serif;overflow-x:clip}
 h1,h2,.big,.num{font-family:var(--nf);font-variant-numeric:tabular-nums}
 header{position:sticky;top:0;z-index:20;background:var(--co);color:#fff;padding:calc(env(safe-area-inset-top) + 10px) 16px 12px}
@@ -204,7 +205,10 @@ table.cmp td{font-family:var(--nf)}table.cmp td:first-child{font-family:Inter,sa
 </div>
 <script>
 {
-const APPV="4.2";
+const APPV="4.3";
+/* iPhone: ikki marta bosish va chimchilab kattalashtirishni o'chirish */
+["gesturestart","gesturechange","gestureend"].forEach(ev=>document.addEventListener(ev,e=>e.preventDefault(),{passive:false}));
+document.addEventListener("touchmove",e=>{if(e.touches&&e.touches.length>1)e.preventDefault()},{passive:false});
 const OY=["Yanvar","Fevral","Mart","Aprel","May","Iyun","Iyul","Avgust","Sentabr","Oktabr","Noyabr","Dekabr"];
 const DEF_CATS=[
  {id:"rent",n:"Kvartira",plan:2700000,t:"exp",c:"#1240e0"},
