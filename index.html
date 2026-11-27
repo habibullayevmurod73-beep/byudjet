@@ -162,6 +162,9 @@ table.cmp td{font-family:var(--nf)}table.cmp td:first-child{font-family:Inter,sa
 .sub{display:grid;grid-template-columns:repeat(3,1fr);background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px;margin-bottom:14px;box-shadow:var(--sh)}
 .sub button{border:0;background:none;min-height:42px;border-radius:10px;font:600 14px Inter,sans-serif;color:var(--mut);cursor:pointer}
 .sub button.on{background:var(--co);color:#fff}
+.dict{display:flex;gap:12px;align-items:flex-start;background:var(--zone);border-radius:14px;padding:12px;margin:0 0 10px;font-size:14px}
+.dict span{display:block;color:var(--mut);margin-top:2px}
+.dmic{flex:none;width:40px;height:40px;border-radius:50%;background:var(--co);display:grid;place-items:center}
 @media(max-width:380px){.mgrid{grid-template-columns:repeat(4,1fr)}.mon span{min-width:92px;font-size:14px}.hg{grid-template-columns:1fr 104px}.gauge{grid-template-columns:1fr}.cr{grid-template-columns:12px 1fr 88px 46px 40px}}
 </style>
 </head>
@@ -862,20 +865,26 @@ function parseSmart(text){
 
 /* ---------- VOICE / SMART SHEET ---------- */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const IOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+const STANDALONE=navigator.standalone===true||(window.matchMedia&&matchMedia("(display-mode: standalone)").matches);
+let srBroken=(()=>{try{return localStorage.getItem("byudjet-sr-off")==="1"}catch(e){return false}})();
+const useMic=()=>SR&&!(IOS&&STANDALONE)&&!srBroken;
 let rec=null,recOn=false,SM={text:"",items:[],lang:(()=>{try{return localStorage.getItem("byudjet-lang")||"uz-UZ"}catch(e){return"uz-UZ"}})()};
 function smartSheet(autoMic){
   SM.text="";SM.items=[];drawSmart();$("sheet").classList.add("on");
-  if(autoMic&&SR)setTimeout(startRec,250);else setTimeout(()=>{const t=$("smt");if(t)t.focus()},200);
+  if(autoMic&&useMic())startRec();else{const t=$("smt");if(t)t.focus()}
 }
 function drawSmart(){
   const allCats=[...S.cats,...IN_CATS];
   $("pn").innerHTML=`<div class="grab"></div>
   <h2 style="margin:0 0 4px;font-size:18px">Ovoz yoki matn bilan yozish</h2>
   <p class="lab" style="margin:0 0 12px">Masalan: <i>"bozorga 150 ming, svet 120 ming"</i>, <i>"kecha taksi 25 ming"</i> yoki <i>"kassadan 2 mln oldim"</i></p>
-  ${SR?`<div style="display:flex;flex-direction:column;align-items:center;gap:8px;margin:6px 0 12px"><button class="mic ${recOn?"on":""}" id="mic" aria-label="Gapirish"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg></button>
+  ${useMic()?`<div style="display:flex;flex-direction:column;align-items:center;gap:8px;margin:6px 0 12px"><button class="mic ${recOn?"on":""}" id="mic" aria-label="Gapirish"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg></button>
    <div class="lab" id="mics">${recOn?"Gapiring... tugatgach to'xtaydi":"Bosing va gapiring"}</div>
    <div class="seg" style="width:200px;margin:0"><button data-lg="uz-UZ" class="${SM.lang==="uz-UZ"?"on":""}">O'zbek</button><button data-lg="ru-RU" class="${SM.lang==="ru-RU"?"on":""}">Русский</button></div></div>`
-   :`<p class="lab" style="margin:0 0 8px">Bu brauzerda ovozni to'g'ridan-to'g'ri tanish yo'q. Matn maydonini bosib, <b>klaviaturadagi 🎤 tugmasi</b> bilan gapiring — qolganini ilova o'zi tushunadi.</p>`}
+   :`<div class="dict"><div class="dmic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg></div><div><b>Klaviatura mikrofoni bilan gapiring</b><span>Pastdagi maydon bosilganda klaviatura ochiladi. Klaviaturaning pastki o'ng burchagidagi <b>🎤</b> tugmasini bosing va gapiring — ilova o'zi tushunib, yozuvlarga ajratadi.</span></div></div>
+   ${IOS?`<details class="lab" style="margin:0 0 10px"><summary style="cursor:pointer;color:var(--co2)">🎤 tugmasi klaviaturada yo'qmi?</summary><p style="margin:6px 0 0">iPhone: <b>Sozlamalar → Umumiy → Klaviatura → Diktovka</b>ni yoqing. Agar o'zbek tili diktovkada bo'lmasa, klaviaturani rus tiliga o'tkazib, ruscha gapiring: "магазин 150 тысяч" — ilova buni ham tushunadi.</p></details>`:""}
+   ${SR&&srBroken?`<button class="btn ghost sm" id="srtry" style="width:100%;margin-bottom:10px">Ovozni tanishni qayta sinash</button>`:""}`}
   <textarea id="smt" rows="2" placeholder="Yozing yoki gapiring..." style="font:16px Inter,sans-serif;width:100%;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--bg);color:var(--ink);resize:vertical">${esc(SM.text)}</textarea>
   <div id="smi" style="margin-top:10px">${SM.items.length?SM.items.map((it,i)=>`<div class="smrow"><select data-si="${i}" aria-label="Kategoriya">${(it.k==="in"?[...IN_CATS,...S.cats.filter(c=>c.t==="save")]:S.cats).map(c=>`<option value="${c.id}" ${c.id===it.cat?"selected":""}>${esc(c.n)}${it.k==="in"&&c.t==="save"?"dan olindi":""}</option>`).join("")}</select><input class="n" inputmode="numeric" data-sa="${i}" value="${f(it.a)}" aria-label="Summa"><button class="x" data-sx="${i}" aria-label="O'chirish">×</button><span class="lab" style="grid-column:1/-1">${it.k==="in"?"Kirim":"Chiqim"} · ${dfmt(it.d)}${it.note?" · "+esc(it.note):""}</span></div>`).join(""):SM.text?`<p class="lab">Summa topilmadi. Masalan: "non 15 ming".</p>`:""}</div>
   ${SM.items.length?`<div class="row2" style="margin:8px 0"><span>${SM.items.length} ta yozuv</span><b>${f(SM.items.reduce((a,x)=>a+x.a,0))} so'm</b></div><button class="btn" id="smsave">Hammasini qo'shish</button>`:""}
@@ -886,6 +895,7 @@ function drawSmart(){
 function drawItems(){const keep=$("smt").value,pos=$("smt").selectionStart;drawSmart();const t=$("smt");t.value=keep;t.focus();try{t.setSelectionRange(pos,pos)}catch(e){}}
 function bindSmart(){
   const m=$("mic");if(m)m.onclick=()=>recOn?stopRec():startRec();
+  const tr=$("srtry");if(tr)tr.onclick=()=>{srBroken=false;try{localStorage.removeItem("byudjet-sr-off")}catch(e){}drawSmart();if(useMic())startRec()};
   document.querySelectorAll("[data-lg]").forEach(b=>b.onclick=()=>{SM.lang=b.dataset.lg;try{localStorage.setItem("byudjet-lang",SM.lang)}catch(e){}drawSmart()});
   document.querySelectorAll("[data-si]").forEach(el=>el.onchange=()=>{SM.items[+el.dataset.si].cat=el.value});
   document.querySelectorAll("[data-sa]").forEach(el=>{el.oninput=()=>{const v=parse(el.value);SM.items[+el.dataset.sa].a=v;el.value=v?f(v):""}});
@@ -903,7 +913,10 @@ function startRec(){
   const base=SM.text?SM.text.trim()+", ":"";
   rec.onresult=e=>{let s="";for(let i=0;i<e.results.length;i++)s+=e.results[i][0].transcript;const t=$("smt");if(!t)return;t.value=base+s;SM.text=t.value;
     if(e.results[e.results.length-1].isFinal){SM.items=parseSmart(SM.text)}};
-  rec.onerror=e=>{recOn=false;const ms=$("mics");if(ms)ms.textContent=e.error==="not-allowed"||e.error==="service-not-allowed"?"Mikrofonga ruxsat berilmadi. Klaviatura 🎤 tugmasidan foydalaning":e.error==="no-speech"?"Ovoz eshitilmadi, yana urinib ko'ring":"Xato: "+e.error;const m=$("mic");if(m)m.classList.remove("on")};
+  rec.onerror=e=>{recOn=false;const m=$("mic");if(m)m.classList.remove("on");
+    if(e.error==="service-not-allowed"||e.error==="not-allowed"&&IOS||e.error==="language-not-supported"&&SM.lang!=="uz-UZ"){srBroken=true;try{localStorage.setItem("byudjet-sr-off","1")}catch(x){}const keep=SM.text;drawSmart();const t=$("smt");t.value=keep;t.focus();toast("Bu telefonda klaviatura mikrofonidan foydalaning");return}
+    const ms=$("mics");if(!ms)return;
+    ms.innerHTML=e.error==="not-allowed"?"Mikrofonga ruxsat berilmadi. Brauzer manzil qatoridagi 🔒 belgisidan <b>Mikrofon → Ruxsat</b> qiling":e.error==="language-not-supported"?"O'zbek tili bu telefonda qo'llab-quvvatlanmaydi — <b>Русский</b>ni tanlang":e.error==="no-speech"?"Ovoz eshitilmadi, yana bosib gapiring":e.error==="network"?"Internet kerak — ulanishni tekshiring":"Xato: "+esc(e.error)};
   rec.onend=()=>{recOn=false;if($("smt")){SM.items=parseSmart(SM.text);drawItems();$("smt").blur()}};
   try{rec.start();recOn=true;const m=$("mic");if(m)m.classList.add("on");const ms=$("mics");if(ms)ms.textContent="Gapiring... tugatgach to'xtaydi"}catch(e){recOn=false}
 }
