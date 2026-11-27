@@ -896,7 +896,9 @@ function drawSmart(){
   $("pn").innerHTML=`<div class="grab"></div>
   <h2 style="margin:0 0 4px;font-size:18px">Ovoz yoki matn bilan yozish</h2>
   <p class="lab" style="margin:0 0 12px">Masalan: <i>"bozorga 150 ming, svet 120 ming"</i>, <i>"kecha taksi 25 ming"</i> yoki <i>"kassadan 2 mln oldim"</i></p>
-  ${vmode()!=="kbd"?`<div style="display:flex;flex-direction:column;align-items:center;gap:8px;margin:6px 0 12px"><button class="mic ${recOn?"on":""}" id="mic" aria-label="Gapirish"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg></button>
+  ${vmode()==="needkey"?`<div class="dict" style="flex-direction:column;align-items:stretch"><b>🇺🇿 O'zbekcha ovoz uchun bir martalik sozlash kerak</b><span>iPhone o'zbek tilini tanimaydi. Bepul Whisper kalitini ulang (2 daqiqa) — shundan keyin o'zbekcha gapirsangiz, ilova tushunadi. Hozircha <b>Русский</b>ni tanlab, ruscha gapirsangiz ham bo'ladi.</span><button class="btn" id="gset2" style="margin-top:10px">Kalitni ulash</button></div>
+   <div class="seg" style="width:200px;margin:0 auto 12px"><button data-lg="uz-UZ" class="on">O'zbek</button><button data-lg="ru-RU">Русский</button></div>`
+  :vmode()!=="kbd"?`<div style="display:flex;flex-direction:column;align-items:center;gap:8px;margin:6px 0 12px"><button class="mic ${recOn?"on":""}" id="mic" aria-label="Gapirish"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg></button>
    <div class="lab" id="mics" style="text-align:center">${recOn?"Gapiring...":vmode()==="groq"?"Bosing, gapiring, keyin yana bosing":"Bosing va gapiring"}</div>
    <div class="seg" style="width:200px;margin:0"><button data-lg="uz-UZ" class="${SM.lang==="uz-UZ"?"on":""}">O'zbek</button><button data-lg="ru-RU" class="${SM.lang==="ru-RU"?"on":""}">Русский</button></div></div>`
    :`<div class="dict"><div class="dmic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg></div><div><b>Klaviatura mikrofoni bilan gapiring</b><span>Pastdagi maydon bosilganda klaviatura ochiladi. Klaviaturaning pastki o'ng burchagidagi <b>🎤</b> tugmasini bosing va gapiring — ilova o'zi tushunib, yozuvlarga ajratadi.</span></div></div>
@@ -913,6 +915,7 @@ function drawSmart(){
 function drawItems(){const keep=$("smt").value,pos=$("smt").selectionStart;drawSmart();const t=$("smt");t.value=keep;t.focus();try{t.setSelectionRange(pos,pos)}catch(e){}}
 function bindSmart(){
   const m=$("mic");if(m)m.onclick=()=>vmode()==="groq"?(recOn?stopG():startG()):(recOn?stopRec():startRec());
+  const gs2=$("gset2");if(gs2)gs2.onclick=()=>{closeSheet();go("set");setTimeout(()=>{const v=$("voicebox");if(v)v.scrollIntoView({behavior:"smooth"})},150)};
   const gs=$("gset");if(gs)gs.onclick=()=>{closeSheet();go("set");setTimeout(()=>{const v=$("voicebox");if(v)v.scrollIntoView({behavior:"smooth"})},150)};
   const tr=$("srtry");if(tr)tr.onclick=()=>{srBroken=false;try{localStorage.removeItem("byudjet-sr-off")}catch(e){}drawSmart();if(useMic())startRec()};
   document.querySelectorAll("[data-lg]").forEach(b=>b.onclick=()=>{SM.lang=b.dataset.lg;try{localStorage.setItem("byudjet-lang",SM.lang)}catch(e){}drawSmart()});
@@ -929,7 +932,7 @@ function bindSmart(){
 const GK="byudjet-groq";
 const gkey=()=>{try{return localStorage.getItem(GK)||""}catch(e){return""}};
 const canRecord=()=>!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.MediaRecorder);
-const vmode=()=>gkey()&&canRecord()?"groq":useMic()?"sr":"kbd";
+const vmode=()=>gkey()&&canRecord()?"groq":SM.lang==="uz-UZ"&&IOS?"needkey":useMic()?"sr":"kbd";
 let mrec=null,chunks=[],gstream=null,gTimer=null,gT0=0,gDiscard=false,gBusy=false;
 function micMsg(h){const m=$("mics");if(m)m.innerHTML=h}
 function startG(){
@@ -956,7 +959,8 @@ async function sendG(){
     if(r.status===401)throw new Error("Kalit noto'g'ri yoki o'chirilgan. Sozlamalarda yangisini kiriting.");
     if(r.status===429)throw new Error("Bepul limit vaqtincha tugadi, bir daqiqadan keyin urinib ko'ring.");
     if(!r.ok)throw new Error("Xizmat javob bermadi ("+r.status+").");
-    const j=await r.json();const txt=String(j.text||"").trim().replace(/[.!]+$/,"");
+    const j=await r.json();let txt=String(j.text||"").trim().replace(/[.!]+$/,"");
+    if(/^(пожалуйста|продолжение следует|спасибо( за просмотр)?|субтитры.*|редактор субтитров.*|thank you|thanks for watching|rahmat|e'tiboringiz uchun rahmat|you)$/i.test(txt))txt="";
     if(!txt)throw new Error("Hech narsa eshitilmadi, yana urinib ko'ring.");
     SM.text=(SM.text?SM.text.trim()+", ":"")+txt;SM.items=parseSmart(SM.text);drawSmart();const t=$("smt");if(t)t.value=SM.text;
     micMsg(SM.items.length?"✓ Tayyor. Tekshiring va qo'shing yoki yana gapiring":"Summa topilmadi — matnni to'g'rilang yoki qayta gapiring");
