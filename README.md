@@ -35,3 +35,9 @@ Shundan keyin ekranda **Byudjet** belgisi paydo bo'ladi va u oddiy ilovadek ochi
 - Pastdagi **Qarzlar** bo'limida kimga qarz berganingiz va kimdan olganingiz yoziladi. Qarzni yozish uchun **+ Qarz yozish** tugmasini bosing (yoki Qarzlar bo'limida turib **+**ni).
 - Qarzni bossangiz, qaytgan pulni yozish, eslatma xabarini Telegram'ga yuborish va tahrirlash mumkin.
 - Sozlamalar endi yuqori o'ng burchakdagi tugmada.
+
+## 4.0: aqlli imkoniyatlar
+- **Ovoz bilan:** bosh sahifadagi "Ovoz bilan" tugmasi. "Bozorga 150 ming, svet 120 ming" deysiz, ilova bir nechta yozuvni ajratib oladi.
+- **Chek:** "Chek" tugmasi. Chekni suratga olasiz, ilova JAMI/ИТОГО summasini, sanani va do'kon nomini o'qiydi.
+- **Hisobot:** Tahlil → Hisobot. Oy yakunida "nima yaxshi bo'ldi / nimani tuzatish kerak" xulosasi chiqadi.
+- **Yillik reja:** Tahlil → Yillik reja. Reja bilan haqiqiy natija solishtiriladi, yil oxiriga prognoz beriladi.

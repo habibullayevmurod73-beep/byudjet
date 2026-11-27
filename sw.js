@@ -1,5 +1,5 @@
 // Dastur internetsiz ham ochilishi uchun fayllarni saqlab qo'yadi
-const CACHE = "byudjet-v4";
+const CACHE = "byudjet-v5";
 const FILES = ["./", "./index.html", "./manifest.json", "./icon-192.png", "./icon-512.png", "./icon-180.png"];
 
 self.addEventListener("install", e => {
