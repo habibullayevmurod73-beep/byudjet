@@ -204,6 +204,7 @@ table.cmp td{font-family:var(--nf)}table.cmp td:first-child{font-family:Inter,sa
 </div>
 <script>
 {
+const APPV="4.2";
 const OY=["Yanvar","Fevral","Mart","Aprel","May","Iyun","Iyul","Avgust","Sentabr","Oktabr","Noyabr","Dekabr"];
 const DEF_CATS=[
  {id:"rent",n:"Kvartira",plan:2700000,t:"exp",c:"#1240e0"},
@@ -628,7 +629,8 @@ function sett(){
    <button class="btn ghost" id="csv" style="margin-bottom:8px">Excelga eksport (CSV)</button>
    <div class="btns"><button class="btn" id="exp">Zaxira yuklab olish</button><label class="btn ghost" style="display:grid;place-items:center">Zaxiradan tiklash<input type="file" id="imp" accept=".json,application/json" hidden></label></div>
    <button class="btn red" id="wipe" style="margin-top:10px">Hammasini o'chirish</button></div>
-  <p class="lab" style="text-align:center">Byudjet 4.0 · ${S.tx.length} ta yozuv</p>`;
+  <button class="btn ghost" id="upd" style="margin-bottom:10px">Yangilanishni tekshirish</button>
+  <p class="lab" style="text-align:center">Byudjet ${APPV} · ${S.tx.length} ta yozuv</p>`;
   secCard();voiceCard();
   const num=(el,fn)=>el.addEventListener("change",()=>{fn(parse(el.value));save();sett()});
   num($("sal"),v=>S.salary=v);num($("dbt"),v=>S.debt=v);
@@ -641,6 +643,7 @@ function sett(){
   document.querySelectorAll("[data-gt]").forEach(el=>num(el,v=>S.goals[+el.dataset.gt].target=v));
   document.querySelectorAll("[data-gd]").forEach(el=>el.onclick=()=>{const i=+el.dataset.gd,g=S.goals[i];S.goals.splice(i,1);save();sett();toast("Maqsad o'chirildi",()=>{S.goals.splice(i,0,g);save();sett()})});
   $("addg").onclick=()=>{S.goals.push({id:Date.now(),n:"Yangi maqsad",target:10000000});save();sett()};
+  $("upd").onclick=async()=>{toast("Yangilanmoqda...");try{const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)));const rs=await navigator.serviceWorker.getRegistrations();await Promise.all(rs.map(r=>r.update()))}catch(e){}location.replace(location.pathname+"?v="+Date.now())};
   $("csv").onclick=()=>{const q=v=>`"${String(v??"").replace(/"/g,'""')}"`;
     const rows=[["Sana","Turi","Kategoriya","Summa","Izoh"],...[...S.tx].sort((a,b)=>a.d.localeCompare(b.d)).map(t=>[t.d,t.k==="in"?"Kirim":"Chiqim",cat(t.cat).n,t.a,t.note||""]),[],["QARZLAR"],["Sana","Turi","Kim","Summa","Qaytgan","Qolgan","Muddat","Izoh"],...S.loans.map(l=>[l.d,l.t==="lent"?"Berilgan":"Olingan",l.who,l.a,lPaid(l),lRem(l),l.due||"",l.note||""])];
     const b=new Blob(["\ufeff"+rows.map(r=>r.map(q).join(";")).join("\r\n")],{type:"text/csv;charset=utf-8"});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="byudjet-"+today()+".csv";document.body.appendChild(a);a.click();a.remove();toast("CSV fayl yuklandi — Excelda oching")};
@@ -1184,7 +1187,10 @@ document.querySelector("main").addEventListener("touchend",e=>{if(sx===null)retu
 
 render();
 if(SEC.pin){showLock("unlock");setTimeout(tryBio,400)}
-if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
+if("serviceWorker" in navigator&&location.protocol==="https:"){
+  navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>{r.update();document.addEventListener("visibilitychange",()=>{if(!document.hidden)r.update()})}).catch(()=>{});
+  let reloaded=false;navigator.serviceWorker.addEventListener("controllerchange",()=>{if(reloaded)return;reloaded=true;if(!$("sheet").classList.contains("on"))location.reload()});
+}
 }
 </script>
 </body>
