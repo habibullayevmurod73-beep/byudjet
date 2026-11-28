@@ -166,6 +166,11 @@ table.cmp td{font-family:var(--nf)}table.cmp td:first-child{font-family:Inter,sa
 .dict{display:flex;gap:12px;align-items:flex-start;background:var(--zone);border-radius:14px;padding:12px;margin:0 0 10px;font-size:14px}
 .dict span{display:block;color:var(--mut);margin-top:2px}
 .dmic{flex:none;width:40px;height:40px;border-radius:50%;background:var(--co);display:grid;place-items:center}
+.chev{color:var(--mut);font-size:22px;line-height:1;margin-left:-4px;opacity:.6}
+.ck{width:24px;height:24px;border-radius:7px;border:2px solid var(--line);flex:none;display:grid;place-items:center;font:700 14px Inter;color:#fff}
+.ck.on{background:var(--co);border-color:var(--co)}
+.selbar{position:sticky;top:76px;z-index:5;display:flex;gap:8px;align-items:center;justify-content:space-between;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px 10px;margin-bottom:10px;box-shadow:var(--sh)}
+.pe{cursor:pointer}
 @media(max-width:380px){.mgrid{grid-template-columns:repeat(4,1fr)}.mon span{min-width:92px;font-size:14px}.hg{grid-template-columns:1fr 104px}.gauge{grid-template-columns:1fr}.cr{grid-template-columns:12px 1fr 88px 46px 40px}}
 </style>
 </head>
@@ -205,7 +210,7 @@ table.cmp td{font-family:var(--nf)}table.cmp td:first-child{font-family:Inter,sa
 </div>
 <script>
 {
-const APPV="4.4";
+const APPV="4.5";
 /* iPhone: ikki marta bosish va chimchilab kattalashtirishni o'chirish */
 ["gesturestart","gesturechange","gestureend"].forEach(ev=>document.addEventListener(ev,e=>e.preventDefault(),{passive:false}));
 document.addEventListener("touchmove",e=>{if(e.touches&&e.touches.length>1)e.preventDefault()},{passive:false});
@@ -366,7 +371,7 @@ function ring(p){
   return`<svg viewBox="0 0 124 124" width="124" height="124" role="img" aria-label="Ishlatilgan ulush"><circle cx="62" cy="62" r="${r}" fill="none" stroke="rgba(255,255,255,.18)" stroke-width="12"/><circle cx="62" cy="62" r="${r}" fill="none" stroke="${p>1?"#ff8fa3":"#fff"}" stroke-width="12" stroke-linecap="round" stroke-dasharray="${C*pp} ${C}" transform="rotate(-90 62 62)"/><text x="62" y="62" text-anchor="middle" font-family="Space Grotesk, Inter, sans-serif" font-weight="700" font-size="23" fill="#fff">${Math.round(p*100)}%</text><text x="62" y="80" text-anchor="middle" font-size="11" fill="rgba(255,255,255,.75)">ishlatildi</text></svg>`;
 }
 function txRow(t){const c=cat(t.cat);
-  return`<div class="tx" data-edit="${t.id}"><div class="ic" style="background:${c.c}">${esc(c.n[0])}</div><div class="m"><b>${esc(c.n)}</b><span>${esc(t.note||"")}${t.note?" · ":""}${+t.d.slice(8)} ${OY[+t.d.slice(5,7)-1].toLowerCase()}</span></div><div class="a" style="color:${t.k==="in"?"var(--grn)":"inherit"}">${t.k==="in"?"+":"−"}${f(t.a)}</div></div>`}
+  return`<div class="tx" data-edit="${t.id}"><div class="ic" style="background:${c.c}">${esc(c.n[0])}</div><div class="m"><b>${esc(c.n)}</b><span>${esc(t.note||"")}${t.note?" · ":""}${+t.d.slice(8)} ${OY[+t.d.slice(5,7)-1].toLowerCase()}</span></div><div class="a" style="color:${t.k==="in"?"var(--grn)":"inherit"}">${t.k==="in"?"+":"−"}${f(t.a)}</div><span class="chev" aria-hidden="true">›</span></div>`}
 function planRows(s,list){
   return list.map(c=>{const a=s.by[c.id]||0,p=c.plan||0,ov=p&&a>p,rest=p-a;
     return`<div class="pl"><div class="t"><span><i class="dot" style="background:${c.c}"></i>${esc(c.n)}</span><span class="${ov?"over":""}">${f(a)} / ${sh(p)}</span></div><div class="trk"><i style="width:${p?Math.min(100,a/p*100):0}%;background:${ov?"var(--red)":c.c}"></i></div>${p?`<div class="s"><span>${pct(a,p)}%</span><span class="${ov?"over":""}">${ov?"oshdi: "+f(-rest):"qoldi: "+f(rest)}</span></div>`:""}</div>`}).join("");
@@ -462,7 +467,7 @@ function loan(){
   <div class="card">
    <div class="seg"><button data-lt="lent" class="${lt==="lent"?"on":""}">Men berganlar (${S.loans.filter(l=>l.t==="lent"&&lRem(l)).length})</button><button data-lt="bor" class="${lt==="bor"?"on":""}">Men olganlar (${S.loans.filter(l=>l.t==="bor"&&lRem(l)).length})</button></div>
    <div class="chips" style="margin:0 0 6px"><button class="chip ${lshow==="open"?"on":""}" data-ls="open">Faol</button><button class="chip ${lshow==="closed"?"on":""}" data-ls="closed">Yopilgan</button></div>
-   ${lt==="bor"&&lshow==="open"&&nw.debt?`<div class="ln" style="cursor:default"><div class="top"><div class="ic" style="background:#e11d48">B</div><div class="m"><b>Asosiy qarz</b><span>Har oy ${f(debtPlan())} · Sozlamalardan</span></div><div class="r">${f(nw.debt)}</div></div><div class="trk"><i style="width:${pct(debtPaid(),S.debt)}%;background:var(--grn)"></i></div></div>`:""}
+   ${lt==="bor"&&lshow==="open"&&nw.debt?`<div class="ln" id="maindebt"><div class="top"><div class="ic" style="background:#e11d48">B</div><div class="m"><b>Asosiy qarz</b><span>Har oy ${f(debtPlan())} · bosib tahrirlang</span></div><div class="r">${f(nw.debt)}</div><span class="chev">›</span></div><div class="trk"><i style="width:${pct(debtPaid(),S.debt)}%;background:var(--grn)"></i></div></div>`:""}
    ${list.length?list.map(l=>`<div class="ln" data-loan="${l.id}"><div class="top"><div class="ic" style="background:${l.t==="lent"?"#0e9f6e":"#e11d48"}">${esc((l.who||"?")[0].toUpperCase())}</div><div class="m"><b>${esc(l.who)}</b><span>${dfmt(l.d)}${l.note?" · "+esc(l.note):""}</span></div><div><div class="r">${f(lRem(l)||l.a)}</div><div style="text-align:right">${dueBadge(l)}</div></div></div>${lRem(l)?`<div class="trk"><i style="width:${pct(lPaid(l),l.a)}%;background:var(--grn)"></i></div><div class="s lab" style="display:flex;justify-content:space-between;margin-top:3px"><span>${f(lPaid(l))} qaytgan</span><span>jami ${f(l.a)}</span></div>`:""}</div>`).join(""):`<div class="empty">${lshow==="open"?(lt==="lent"?"Hozir hech kim sizdan qarzdor emas.":"Shaxsiy qarzlar yo'q."):"Yopilgan qarzlar yo'q."}</div>`}
    <button class="btn" id="addl" style="margin-top:12px">+ Qarz yozish</button></div>
   <div class="card"><h2>Qarzlar tahlili</h2>
@@ -478,6 +483,8 @@ function loan(){
   document.querySelectorAll("[data-lt]").forEach(b=>b.onclick=()=>{lt=b.dataset.lt;loan()});
   document.querySelectorAll("[data-ls]").forEach(b=>b.onclick=()=>{lshow=b.dataset.ls;loan()});
   $("addl").onclick=()=>loanForm(null);
+  const md=$("maindebt");if(md)md.onclick=()=>mainDebtSheet();
+  if(lt==="bor"&&lshow==="open"&&!nw.debt){}
 }
 function loanForm(l){
   const L=l?{...l,pays:[...l.pays]}:{id:null,t:lt,who:"",a:0,d:today(),due:"",note:"",pays:[],bud:true,closed:false};
@@ -505,6 +512,39 @@ function loanForm(l){
   };
   draw();$("sheet").classList.add("on");
 }
+function mainDebtSheet(){
+  const dc=S.cats.find(c=>c.t==="debt");let armD=false;
+  const draw=()=>{const pays=S.tx.filter(t=>cat(t.cat).t==="debt"&&t.k!=="in").sort((a,b)=>b.d.localeCompare(a.d));
+   $("pn").innerHTML=`<div class="grab"></div><div class="lab">Asosiy qarz</div>
+   <div class="big" style="color:var(--red);margin:4px 0">${f(debtLeft())}</div><div class="lab">so'm qoldi · to'langan ${f(debtPaid())} / ${f(S.debt)}</div>
+   <div class="prog"><i style="width:${S.debt?pct(Math.min(debtPaid(),S.debt),S.debt):0}%"></i></div>
+   <label class="f"><span>Umumiy qarz (boshlang'ich)</span><input class="n" inputmode="numeric" id="mdA" value="${f(S.debt)}"></label>
+   ${dc?`<label class="f"><span>Oylik to'lov rejasi</span><input class="n" inputmode="numeric" id="mdP" value="${f(dc.plan)}"></label>`:""}
+   <button class="btn" id="mdS" style="margin-top:6px">Saqlash</button>
+   ${dc?`<button class="btn ghost" id="mdPay" style="margin-top:8px">+ To'lov qo'shish</button>`:""}
+   <h2 style="font-size:15px;margin:16px 0 4px">To'lovlar tarixi<small class="lab" style="font-weight:400"> · bosib tahrirlang</small></h2>
+   ${pays.length?pays.map(txRow).join(""):`<p class="lab" style="margin:0">Hali to'lov yo'q.</p>`}
+   <button class="btn red" id="mdDel" style="margin-top:14px">Asosiy qarzni o'chirish</button>
+   <button class="btn ghost" id="mdC" style="margin-top:8px">Yopish</button>`;
+   const nf=el=>{if(el)el.oninput=()=>{const v=parse(el.value);el.value=v?f(v):""}};nf($("mdA"));nf($("mdP"));
+   $("mdS").onclick=()=>{S.debt=parse($("mdA").value);if(dc&&$("mdP"))dc.plan=parse($("mdP").value);save();render();draw();toast("Saqlandi")};
+   const pb=$("mdPay");if(pb)pb.onclick=()=>openSheet({id:null,d:cur===NOWM?today():cur+"-01",cat:dc.id,a:dc.plan,k:"out",note:""},true);
+   $("mdDel").onclick=()=>{if(!armD){armD=true;$("mdDel").textContent="Rostdan ham? Yana bosing (to'lovlar tarixi saqlanadi)";setTimeout(()=>{armD=false;const b=$("mdDel");if(b)b.textContent="Asosiy qarzni o'chirish"},4000);return}
+     const old=S.debt,op=dc?dc.plan:0;S.debt=0;if(dc)dc.plan=0;save();closeSheet();render();toast("Asosiy qarz o'chirildi",()=>{S.debt=old;if(dc)dc.plan=op;save();render()})};
+   $("mdC").onclick=closeSheet;
+  };
+  draw();$("sheet").classList.add("on");
+}
+function payEdit(l,i,back){
+  const p=l.pays[i];
+  $("pn").innerHTML=`<div class="grab"></div><h2 style="margin:0 0 10px;font-size:18px">Qaytarishni tahrirlash · ${esc(l.who)}</h2>
+   <input class="amt" id="peA" inputmode="numeric" value="${f(p.a)}" aria-label="Summa"><input type="date" id="peD" value="${p.d}" style="margin:8px 0 12px" aria-label="Sana">
+   <button class="btn" id="peS">Saqlash</button><button class="btn red" id="peX" style="margin-top:8px">O'chirish</button><button class="btn ghost" id="peB" style="margin-top:8px">Orqaga</button>`;
+  const a=$("peA");a.oninput=()=>{const v=parse(a.value);a.value=v?f(v):""};
+  $("peS").onclick=()=>{const v=parse(a.value);if(!v){a.focus();return}p.a=v;p.d=$("peD").value||p.d;l.pays.sort((x,y)=>x.d.localeCompare(y.d));save();render();back();toast("Saqlandi")};
+  $("peX").onclick=()=>{l.pays.splice(i,1);save();render();back();toast("O'chirildi",()=>{l.pays.splice(i,0,p);save();render();back()})};
+  $("peB").onclick=back;
+}
 function loanDetail(id){
   const l=S.loans.find(x=>x.id===id);if(!l)return;
   const draw=()=>{const rem=lRem(l);
@@ -516,32 +556,41 @@ function loanDetail(id){
    ${rem?`<div class="g2" style="margin-top:12px"><input class="n" id="pa" inputmode="numeric" placeholder="Summa"><input type="date" id="pd" value="${today()}"></div>
    <div class="btns"><button class="btn" id="ppart">${l.t==="lent"?"Qaytardi":"Qaytardim"}</button><button class="btn ghost" id="pfull">To'liq yopish</button></div>`:""}
    <h2 style="font-size:15px;margin:16px 0 4px">Qaytarishlar tarixi</h2>
-   ${l.pays.length?l.pays.map((p,i)=>`<div class="upc"><span>${dfmt(p.d)}</span><span style="display:flex;gap:10px;align-items:center"><b class="num">+${f(p.a)}</b><button class="x" style="height:34px;width:34px" data-pd="${i}" aria-label="O'chirish">×</button></span></div>`).join(""):`<p class="lab" style="margin:0">Hali hech narsa qaytmagan.</p>`}
+   ${l.pays.length?l.pays.map((p,i)=>`<div class="upc pe" data-pe="${i}"><span>${dfmt(p.d)}</span><span style="display:flex;gap:10px;align-items:center"><b class="num">+${f(p.a)}</b><span class="chev">›</span></span></div>`).join(""):`<p class="lab" style="margin:0">Hali hech narsa qaytmagan.</p>`}
    ${msg&&rem?`<button class="btn ghost" id="remind" style="margin-top:14px">Eslatma xabarini yuborish</button>`:""}
-   <div class="btns" style="margin-top:8px"><button class="btn ghost" id="ledit">Tahrirlash</button><button class="btn ghost" id="lcl">Yopish</button></div>`;
+   <div class="btns" style="margin-top:8px"><button class="btn ghost" id="ledit">✎ Tahrirlash</button><button class="btn red" id="ldel2">O'chirish</button></div><button class="btn ghost" id="lcl" style="margin-top:8px">Yopish</button>`;
    const pa=$("pa");if(pa){pa.oninput=()=>{const v=parse(pa.value);pa.value=v?f(v):""};
     const pay=a=>{if(!a){pa.focus();toast("Summani kiriting");return}l.pays.push({d:$("pd").value||today(),a:Math.min(a,lRem(l))});save();render();draw();toast(lRem(l)?`Qaytdi: ${f(a)} · qoldi ${f(lRem(l))}`:"Qarz to'liq yopildi 🎉")};
     $("ppart").onclick=()=>pay(parse(pa.value));$("pfull").onclick=()=>pay(lRem(l))}
-   document.querySelectorAll("[data-pd]").forEach(b=>b.onclick=()=>{const i=+b.dataset.pd,p=l.pays[i];l.pays.splice(i,1);save();render();draw();toast("O'chirildi",()=>{l.pays.splice(i,0,p);save();render();draw()})});
+   document.querySelectorAll("[data-pe]").forEach(b=>b.onclick=()=>payEdit(l,+b.dataset.pe,draw));
+   let armL=false;$("ldel2").onclick=()=>{if(!armL){armL=true;$("ldel2").textContent="Yana bosing";setTimeout(()=>{armL=false;const b=$("ldel2");if(b)b.textContent="O'chirish"},3000);return}
+     const i=S.loans.findIndex(x=>x.id===l.id);S.loans.splice(i,1);save();closeSheet();render();toast("Qarz o'chirildi",()=>{S.loans.splice(i,0,l);save();render()})};
    const rm=$("remind");if(rm)rm.onclick=async()=>{try{if(navigator.share)await navigator.share({text:msg});else{await navigator.clipboard.writeText(msg);toast("Xabar nusxalandi — Telegramga joylang")}}catch(e){}};
    $("ledit").onclick=()=>loanForm(l);$("lcl").onclick=closeSheet;
   };
   draw();$("sheet").classList.add("on");
 }
 /* ---------- HISTORY ---------- */
-let q="",fcat="",allM=false;
+let q="",fcat="",allM=false,ftype="",sel=null;
 function hist(){
   const s=stats(cur),base=allM?S.tx:s.tx;
-  const list=base.filter(t=>(!fcat||t.cat===fcat)&&(!q||(cat(t.cat).n+" "+(t.note||"")+" "+t.a).toLowerCase().includes(q.toLowerCase()))).sort((a,b)=>b.d.localeCompare(a.d)||b.id-a.id);
+  const list=base.filter(t=>(!ftype||t.k===ftype)&&(!fcat||t.cat===fcat)&&(!q||(cat(t.cat).n+" "+(t.note||"")+" "+t.a).toLowerCase().includes(q.toLowerCase()))).sort((a,b)=>b.d.localeCompare(a.d)||b.id-a.id);
   const days={};list.forEach(t=>(days[t.d]=days[t.d]||[]).push(t));
   const used=[...new Set(base.map(t=>t.cat))];
-  $("v-hist").innerHTML=`<div class="card"><input id="q" placeholder="Qidirish: nomi, izoh yoki summa" value="${esc(q)}">
-  <div class="chips" style="margin:10px 0 4px"><button class="chip ${allM?"on":""}" id="allm">${allM?"✓ ":""}Barcha oylar</button><button class="chip ${!fcat?"on":""}" data-fc="">Hammasi</button>${used.map(id=>`<button class="chip ${fcat===id?"on":""}" data-fc="${esc(id)}"><i class="dot" style="background:${cat(id).c};margin:0"></i>${esc(cat(id).n)}</button>`).join("")}</div>
-  <div class="row2"><span class="lab">Topildi: ${list.length} ta</span><b>${f(list.filter(t=>t.k!=="in").reduce((a,t)=>a+t.a,0))}</b></div>
-  ${Object.keys(days).length?Object.entries(days).map(([d,ts])=>`<div class="day"><span>${+d.slice(8)} ${OY[+d.slice(5,7)-1]}${allM?" "+d.slice(0,4):""}, ${["yakshanba","dushanba","seshanba","chorshanba","payshanba","juma","shanba"][new Date(d).getDay()]}</span><span>${f(ts.filter(t=>t.k!=="in").reduce((a,t)=>a+t.a,0))}</span></div>`+ts.map(txRow).join("")).join(""):`<div class="empty">Yozuv topilmadi.</div>`}</div>`;
+  const row=t=>sel?`<div class="tx" data-sel="${t.id}"><span class="ck ${sel.has(t.id)?"on":""}">${sel.has(t.id)?"✓":""}</span>${txRow(t).replace(/^<div class="tx" data-edit="[^"]*">/,"").replace(/<span class="chev"[^>]*>›<\/span><\/div>$/,"")}</div>`:txRow(t);
+  $("v-hist").innerHTML=`${sel?`<div class="selbar"><b>${sel.size} ta tanlandi</b><span style="display:flex;gap:6px"><button class="btn ghost sm" id="selall">Hammasi</button><button class="btn sm" id="seldel" style="background:var(--red)" ${sel.size?"":"disabled"}>O'chirish</button><button class="btn ghost sm" id="selx">✕</button></span></div>`:""}<div class="card"><input id="q" placeholder="Qidirish: nomi, izoh yoki summa" value="${esc(q)}">
+  <div class="chips" style="margin:10px 0 0"><button class="chip ${!ftype?"on":""}" data-ft="">Kirim va chiqim</button><button class="chip ${ftype==="out"?"on":""}" data-ft="out">− Chiqimlar</button><button class="chip ${ftype==="in"?"on":""}" data-ft="in">+ Kirimlar</button>${sel?"":`<button class="chip" id="selon">☑ Tanlash</button>`}</div>
+  <div class="chips" style="margin:8px 0 4px"><button class="chip ${allM?"on":""}" id="allm">${allM?"✓ ":""}Barcha oylar</button><button class="chip ${!fcat?"on":""}" data-fc="">Barcha kategoriyalar</button>${used.map(id=>`<button class="chip ${fcat===id?"on":""}" data-fc="${esc(id)}"><i class="dot" style="background:${cat(id).c};margin:0"></i>${esc(cat(id).n)}</button>`).join("")}</div>
+  <div class="row2"><span class="lab">Topildi: ${list.length} ta · yozuvni bosib tahrirlang yoki o'chiring</span><b>${f(list.filter(t=>t.k!=="in").reduce((a,t)=>a+t.a,0))}</b></div>
+  ${Object.keys(days).length?Object.entries(days).map(([d,ts])=>`<div class="day"><span>${+d.slice(8)} ${OY[+d.slice(5,7)-1]}${allM?" "+d.slice(0,4):""}, ${["yakshanba","dushanba","seshanba","chorshanba","payshanba","juma","shanba"][new Date(d).getDay()]}</span><span>${f(ts.filter(t=>t.k!=="in").reduce((a,t)=>a+t.a,0))}</span></div>`+ts.map(row).join("")).join(""):`<div class="empty">Yozuv topilmadi.</div>`}</div>`;
   const qi=$("q");qi.oninput=()=>{q=qi.value;const p=qi.selectionStart;hist();const n=$("q");n.focus();n.setSelectionRange(p,p)};
   document.querySelectorAll("[data-fc]").forEach(b=>b.onclick=()=>{fcat=b.dataset.fc;hist()});
   $("allm").onclick=()=>{allM=!allM;hist()};
+  document.querySelectorAll("[data-ft]").forEach(b=>b.onclick=()=>{ftype=b.dataset.ft;hist()});
+  const so=$("selon");if(so)so.onclick=()=>{sel=new Set();hist()};
+  if(sel){$("selx").onclick=()=>{sel=null;hist()};$("selall").onclick=()=>{const all=list.every(t=>sel.has(t.id));list.forEach(t=>all?sel.delete(t.id):sel.add(t.id));hist()};
+    $("seldel").onclick=()=>{const rm=S.tx.filter(t=>sel.has(t.id));if(!rm.length)return;S.tx=S.tx.filter(t=>!sel.has(t.id));sel=null;save();render();toast(`${rm.length} ta yozuv o'chirildi`,()=>{S.tx.push(...rm);save();render()})};
+    document.querySelectorAll("[data-sel]").forEach(r=>r.onclick=()=>{const id=+r.dataset.sel||r.dataset.sel;const key=S.tx.find(t=>String(t.id)===String(r.dataset.sel)).id;sel.has(key)?sel.delete(key):sel.add(key);hist()})}
 }
 
 /* ---------- ANALYSIS ---------- */
@@ -699,7 +748,8 @@ function sett(){
 /* ---------- ADD / EDIT ---------- */
 let F=null;
 function lastCat(){const t=[...S.tx].reverse().find(x=>x.k!=="in"&&isFlex(cat(x.cat)));return t?t.cat:"food"}
-function openSheet(t){
+function openSheet(t,preset){
+  if(preset){F={...t};drawSheet();$("sheet").classList.add("on");return}
   F=t?{...t}:{id:null,d:cur===NOWM?today():cur+"-01",cat:lastCat(),a:0,k:"out",note:""};
   drawSheet();$("sheet").classList.add("on");setTimeout(()=>{const a=$("amt");if(a&&!t)a.focus()},150);
 }
