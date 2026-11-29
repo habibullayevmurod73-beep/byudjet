@@ -210,7 +210,7 @@ table.cmp td{font-family:var(--nf)}table.cmp td:first-child{font-family:Inter,sa
 </div>
 <script>
 {
-const APPV="4.7";
+const APPV="4.8";
 /* iPhone: ikki marta bosish va chimchilab kattalashtirishni o'chirish */
 ["gesturestart","gesturechange","gestureend"].forEach(ev=>document.addEventListener(ev,e=>e.preventDefault(),{passive:false}));
 document.addEventListener("touchmove",e=>{if(e.touches&&e.touches.length>1)e.preventDefault()},{passive:false});
@@ -458,24 +458,98 @@ function salSheet(){
   draw();$("sheet").classList.add("on");
 }
 /* ---------- LOANS ---------- */
-let lt="lent",lshow="open";
+let overAll=false,lt="lent",lshow="open",lview="list",pq="",pfilter="debt";
+/* ---------- ODAMLAR: ismlarni aqlli birlashtirish ---------- */
+const CYR={а:"a",б:"b",в:"v",г:"g",д:"d",е:"e",ё:"yo",ж:"j",з:"z",и:"i",й:"y",к:"k",л:"l",м:"m",н:"n",о:"o",п:"p",р:"r",с:"s",т:"t",у:"u",ф:"f",х:"h",ц:"s",ч:"ch",ш:"sh",щ:"sh",ъ:"",ы:"i",ь:"",э:"e",ю:"yu",я:"ya",ў:"o",қ:"k",ғ:"g",ҳ:"h"};
+const nTok=w=>w.toLowerCase().replace(/[а-яёўқғҳ]/g,c=>CYR[c]??c).replace(/[ʻʼ’‘`´'"]/g,"").replace(/dj/g,"j").replace(/x/g,"h").replace(/q/g,"k").replace(/w/g,"v").replace(/[^a-z]/g,"").replace(/(.)\1+/g,"$1");
+const HONOR=new Set(["aka","akam","akaga","akamga","opa","opam","uka","ukam","bola","bolam","bula","bulam","toga","togam","tago","tagoo","hola","amaki","domla","brat","bratan","mula","hoji","jon","ota","ona","dost","dostim","kursdosh","sinfdosh","sinfdoshim","ishhonadagi"].map(nTok));
+function nameToks(n){const all=String(n||"").split(/[\s,.\-_/()]+/).map(nTok).filter(Boolean);const t=all.filter(w=>!HONOR.has(w));return t.length?t:all}
+function lev(a,b){if(Math.abs(a.length-b.length)>1)return 9;const m=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){let p=m[0];m[0]=i;for(let j=1;j<=b.length;j++){const t=m[j];m[j]=Math.min(m[j]+1,m[j-1]+1,p+(a[i-1]===b[j-1]?0:1));p=t}}return m[b.length]}
+const tokEq=(a,b)=>a===b||(a.length>=5&&b.length>=5&&lev(a,b)<=1)||(Math.min(a.length,b.length)>=5&&(a.startsWith(b)||b.startsWith(a)));
+function namesMatch(a,b){const [s,l]=a.length<=b.length?[a,b]:[b,a];return s.every(x=>l.some(y=>tokEq(x,y)))}
+const nKey=n=>nameToks(n).slice().sort().join(" ");
+function people(){
+  if(!S.alias)S.alias={};if(!S.sep)S.sep={};
+  const names=[...new Set(S.loans.map(l=>l.who.trim()))];
+  const info=names.map(n=>({n,k:nKey(n),t:nameToks(n)})).sort((a,b)=>b.t.length-a.t.length||b.n.length-a.n.length);
+  const groups=[];const byName={};
+  info.forEach(x=>{
+    let g=null;const al=S.alias[x.k];
+    if(al)g=groups.find(G=>G.keys.includes(al));
+    if(!g&&!S.sep[x.k]){const exact=groups.filter(G=>!G.sep&&G.keys.includes(x.k));const cand=exact.length?exact:groups.filter(G=>!G.sep&&G.toks.some(t=>namesMatch(x.t,t)));if(cand.length===1)g=cand[0];else if(cand.length>1)g=null}
+    if(!g){g={id:x.k,name:x.n,keys:[],toks:[],names:[],sep:!!S.sep[x.k]};groups.push(g)}
+    g.keys.push(x.k);g.toks.push(x.t);g.names.push(x.n);byName[x.n]=g;
+  });
+  groups.forEach(G=>{G.loans=S.loans.filter(l=>byName[l.who.trim()]===G);
+    const lent=G.loans.filter(l=>l.t==="lent"),bor=G.loans.filter(l=>l.t==="bor");
+    const sumC=(arr,fn,cur)=>arr.filter(l=>(l.cur==="USD")===(cur==="USD")).reduce((a,l)=>a+fn(l),0);
+    G.remS=sumC(lent,lRem,"UZS")-sumC(bor,lRem,"UZS");G.remD=Math.round((sumC(lent,lRem,"USD")-sumC(bor,lRem,"USD"))*100)/100;
+    G.givS=sumC(lent,l=>l.a,"UZS");G.givD=sumC(lent,l=>l.a,"USD");G.backS=sumC(lent,lPaid,"UZS");G.backD=sumC(lent,lPaid,"USD");
+    G.borS=sumC(bor,lRem,"UZS");G.borD=sumC(bor,lRem,"USD");
+    G.rem=G.remS+G.remD*S.rate;G.open=G.loans.filter(l=>lRem(l)>0).length;G.over=G.loans.some(lOver);
+    G.name=G.names.slice().sort((a,b)=>nameToks(b).length-nameToks(a).length||b.length-a.length)[0];});
+  return groups;
+}
+const fMix=(s,d)=>[s?f(s)+" so'm":"",d?"$"+fU(d):""].filter(Boolean).join(" + ")||"0";
+function personSheet(id){
+  const G=people().find(g=>g.id===id);if(!G){closeSheet();return}
+  const others=people().filter(g=>g.id!==G.id).sort((a,b)=>a.name.localeCompare(b.name));
+  const open=G.loans.filter(l=>l.t==="lent"&&lRem(l)>0);
+  const first=nameToks(G.name).length>1?G.name.split(/\s+/).slice(-1)[0]:G.name.split(/\s+/)[0];
+  const msg=open.length?`Assalomu alaykum, ${first}! Sizdan jami ${fMix(open.filter(l=>l.cur!=="USD").reduce((a,l)=>a+lRem(l),0),open.filter(l=>l.cur==="USD").reduce((a,l)=>a+lRem(l),0))} qarz qolgan:\n`+open.map(l=>`• ${fLs(l,lRem(l))}${l.note?" — "+l.note:""}`).join("\n")+`\nImkoningiz bo'lganda qaytarsangiz, xursand bo'lardim. Rahmat!`:"";
+  $("pn").innerHTML=`<div class="grab"></div>
+   <div style="display:flex;gap:12px;align-items:center"><div class="ic" style="background:${G.rem>=0?"#0e9f6e":"#e11d48"};width:48px;height:48px;font-size:20px">${esc(G.name[0].toUpperCase())}</div><div><h2 style="margin:0;font-size:20px">${esc(G.name)}</h2><div class="lab">${G.loans.length} ta qarz${G.names.length>1?` · ${G.names.length} xil yozilgan`:""}</div></div></div>
+   <div class="lab" style="margin-top:12px">${G.rem>=0?"Sizga qaytarishi kerak":"Siz qaytarishingiz kerak"}</div>
+   <div class="big" style="color:${G.rem>0?"var(--grn)":G.rem<0?"var(--red)":"var(--mut)"}">${fMix(Math.abs(G.remS),Math.abs(G.remD))}</div>
+   ${G.remD&&G.remS?`<div class="lab">≈ ${f(Math.abs(G.rem))} so'm jami</div>`:""}
+   ${G.givS||G.givD?`<div class="prog"><i style="width:${pct(G.backS+G.backD*S.rate,G.givS+G.givD*S.rate)}%"></i></div>
+   <div class="row2"><span>Jami bergansiz</span><b>${fMix(G.givS,G.givD)}</b></div><div class="row2"><span>Qaytgan</span><b class="ok">${fMix(G.backS,G.backD)}</b></div>`:""}
+   ${G.borS||G.borD?`<div class="row2"><span>Siz undan olgan (qolgan)</span><b class="up">${fMix(G.borS,G.borD)}</b></div>`:""}
+   <h2 style="font-size:15px;margin:14px 0 4px">Barcha qarzlar</h2>
+   ${G.loans.slice().sort((a,b)=>(lRem(b)>0)-(lRem(a)>0)||(b.due||b.d).localeCompare(a.due||a.d)).map(l=>`<div class="upc" data-loan="${l.id}" style="cursor:pointer"><span>${l.t==="lent"?"↙":"↗"} ${fL(l,l.a)}${l.note?`<span class="lab" style="display:block">${esc(l.note.slice(0,70))}</span>`:""}</span><span style="text-align:right;flex:none">${lRem(l)?`<b class="num">${fL(l,lRem(l))}</b>`:""}${dueBadge(l)}</span></div>`).join("")}
+   ${msg?`<button class="btn ghost" id="pmsg" style="margin-top:12px">Umumiy eslatma xabarini yuborish</button>`:""}
+   <h2 style="font-size:15px;margin:16px 0 4px">Ism variantlari</h2>
+   ${G.names.map((n,i)=>`<div class="upc"><span>${esc(n)}</span>${G.names.length>1?`<button class="btn ghost sm" data-split="${esc(G.keys[i])}">Bu boshqa odam</button>`:""}</div>`).join("")}
+   ${others.length?`<label class="lab" style="display:block;margin-top:10px">Boshqa odam bilan birlashtirish<select id="pmerge" style="margin-top:4px"><option value="">— tanlang —</option>${others.map(o=>`<option value="${esc(o.id)}">${esc(o.name)} (${o.loans.length})</option>`).join("")}</select></label>`:""}
+   <button class="btn" id="padd" style="margin-top:12px">+ ${esc(G.name)}ga yangi qarz</button>
+   <button class="btn ghost" id="pcl" style="margin-top:8px">Yopish</button>`;
+  $("pcl").onclick=closeSheet;
+  const pm=$("pmsg");if(pm)pm.onclick=async()=>{try{if(navigator.share)await navigator.share({text:msg});else{await navigator.clipboard.writeText(msg);toast("Xabar nusxalandi — Telegramga joylang")}}catch(e){}};
+  document.querySelectorAll("[data-split]").forEach(b=>b.onclick=()=>{const k=b.dataset.split;delete S.alias[k];S.sep[k]=true;Object.keys(S.alias).forEach(a=>{if(S.alias[a]===k)delete S.alias[a]});save();render();personSheet(G.keys.find(x=>x!==k)||k);toast("Ajratildi",()=>{delete S.sep[k];save();render();personSheet(G.id)})});
+  const mg=$("pmerge");if(mg)mg.onchange=()=>{const O=others.find(o=>o.id===mg.value);if(!O)return;O.keys.forEach(k=>{S.alias[k]=G.keys[0];delete S.sep[k]});G.keys.forEach(k=>delete S.sep[k]);save();render();personSheet(G.id);toast(`${O.name} birlashtirildi`)};
+  $("padd").onclick=()=>loanForm(null,G.name);
+  $("sheet").classList.add("on");
+}
+function peopleCard(){
+  const qt=nameToks(pq);
+  let G=people().filter(g=>!qt.length||g.toks.some(t=>qt.every(x=>t.some(y=>y.startsWith(x)||tokEq(x,y)))));
+  if(pfilter==="debt")G=G.filter(g=>g.remS>0||g.remD>0);else if(pfilter==="mine")G=G.filter(g=>g.remS<0||g.remD<0||g.borS||g.borD);
+  G.sort((a,b)=>Math.abs(b.rem)-Math.abs(a.rem)||a.name.localeCompare(b.name));
+  return`<div class="card"><input id="pq" placeholder="Ism bo'yicha qidirish" value="${esc(pq)}" autocomplete="off">
+   <div class="chips" style="margin:10px 0 4px"><button class="chip ${pfilter==="debt"?"on":""}" data-pf="debt">Menga qarzdorlar</button><button class="chip ${pfilter==="mine"?"on":""}" data-pf="mine">Men qarzdorman</button><button class="chip ${pfilter==="all"?"on":""}" data-pf="all">Hammasi</button></div>
+   <div class="row2"><span class="lab">${G.length} ta odam</span><b>${f(G.reduce((a,g)=>a+Math.max(0,g.rem),0))}</b></div>
+   ${G.length?G.map(g=>`<div class="ln" data-person="${esc(g.id)}"><div class="top"><div class="ic" style="background:${g.rem>0?"#0e9f6e":g.rem<0?"#e11d48":"#94a3b8"}">${esc(g.name[0].toUpperCase())}</div><div class="m"><b>${esc(g.name)}</b><span>${g.loans.length} ta qarz${g.open?` · ${g.open} faol`:" · hammasi yopilgan"}${g.names.length>1?` · ${g.names.length} xil yozilgan`:""}</span></div><div><div class="r" style="color:${g.rem>0?"var(--grn)":g.rem<0?"var(--red)":"var(--mut)"}">${g.rem?fMix(Math.abs(g.remS),Math.abs(g.remD)):"✓"}</div>${g.over?`<div style="text-align:right"><span class="badge b-red">muddati o'tgan</span></div>`:""}</div><span class="chev">›</span></div>
+    ${g.givS||g.givD?`<div class="trk"><i style="width:${pct(g.backS+g.backD*S.rate,g.givS+g.givD*S.rate)}%;background:var(--grn)"></i></div>`:""}</div>`).join(""):`<div class="empty">Hech kim topilmadi.</div>`}
+   <button class="btn" id="addl" style="margin-top:12px">+ Qarz yozish</button></div>`;
+}
 function loan(){
   const nw=netWorth(),list=S.loans.filter(l=>l.t===lt&&(lshow==="open"?lRem(l)>0:!lRem(l))).sort((a,b)=>(lOver(b)-lOver(a))||((a.due||"9")>(b.due||"9")?1:-1));
   const lent=S.loans.filter(l=>l.t==="lent"),given=lent.reduce((a,l)=>a+l.a*lK(l),0),back=lent.reduce((a,l)=>a+Math.min(l.a,lPaid(l))*lK(l),0);
   const closed=lent.filter(l=>!lRem(l)&&l.pays.length&&l.src!=="import"),avgDays=closed.length?Math.round(closed.reduce((a,l)=>a+dBetween(l.d,l.pays[l.pays.length-1].d),0)/closed.length):0;
-  const byWho={};lent.filter(l=>lRem(l)).forEach(l=>byWho[l.who]=(byWho[l.who]||0)+lRemU(l));const top=Object.entries(byWho).sort((a,b)=>b[1]-a[1])[0];
+  const topG=people().filter(g=>g.rem>0).sort((a,b)=>b.rem-a.rem)[0];const top=topG?[topG.name,topG.rem]:null;
   const over=S.loans.filter(lOver);
   const onTime=lent.filter(l=>l.due&&!lRem(l)&&l.pays.length&&l.src!=="import");const ot=onTime.filter(l=>l.pays[l.pays.length-1].d<=l.due).length;
   $("v-loan").innerHTML=`
   <div class="card hero"><div class="lab">Sizga qaytishi kerak</div><div class="big">${f(nw.lent)}</div>
    <div class="lim"><div><div class="lab">Siz qaytarishingiz kerak</div><b style="font-size:17px">${f(nw.debt+nw.bor)}</b></div><div style="text-align:right"><div class="lab">shundan asosiy qarz</div><b style="font-size:17px">${f(nw.debt)}</b></div></div></div>
-  ${over.length?`<div class="card"><h2>Muddati o'tganlar<small>${over.length} ta</small></h2>${over.map(l=>`<div class="upc" data-loan="${l.id}" style="cursor:pointer"><span>${l.t==="lent"?"↙":"↗"} ${esc(l.who)} · ${fL(l,lRem(l))}</span>${dueBadge(l)}</div>`).join("")}</div>`:""}
-  <div class="card">
+  <div class="sub" style="grid-template-columns:1fr 1fr"><button data-lv="list" class="${lview==="list"?"on":""}">Qarzlar</button><button data-lv="people" class="${lview==="people"?"on":""}">👥 Odamlar bo'yicha</button></div>
+  ${over.length?`<div class="card"><h2>Muddati o'tganlar<small>${over.length} ta</small></h2>${over.slice(0,overAll?99:3).map(l=>`<div class="upc" data-loan="${l.id}" style="cursor:pointer"><span>${l.t==="lent"?"↙":"↗"} ${esc(l.who)} · ${fL(l,lRem(l))}</span>${dueBadge(l)}</div>`).join("")}${over.length>3?`<button class="btn ghost sm" id="overmore" style="width:100%;margin-top:8px">${overAll?"Yig'ish":"Yana "+(over.length-3)+" tasini ko'rsatish"}</button>`:""}</div>`:""}
+  ${lview==="people"?peopleCard():`<div class="card">
    <div class="seg"><button data-lt="lent" class="${lt==="lent"?"on":""}">Men berganlar (${S.loans.filter(l=>l.t==="lent"&&lRem(l)).length})</button><button data-lt="bor" class="${lt==="bor"?"on":""}">Men olganlar (${S.loans.filter(l=>l.t==="bor"&&lRem(l)).length})</button></div>
    <div class="chips" style="margin:0 0 6px"><button class="chip ${lshow==="open"?"on":""}" data-ls="open">Faol</button><button class="chip ${lshow==="closed"?"on":""}" data-ls="closed">Yopilgan</button></div>
    ${lt==="bor"&&lshow==="open"&&nw.debt?`<div class="ln" id="maindebt"><div class="top"><div class="ic" style="background:#e11d48">B</div><div class="m"><b>Asosiy qarz</b><span>Har oy ${f(debtPlan())} · bosib tahrirlang</span></div><div class="r">${f(nw.debt)}</div><span class="chev">›</span></div><div class="trk"><i style="width:${pct(debtPaid(),S.debt)}%;background:var(--grn)"></i></div></div>`:""}
    ${list.length?list.map(l=>`<div class="ln" data-loan="${l.id}"><div class="top"><div class="ic" style="background:${l.t==="lent"?"#0e9f6e":"#e11d48"}">${esc((l.who||"?")[0].toUpperCase())}</div><div class="m"><b>${esc(l.who)}</b><span>${dfmt(l.d)}${l.note?" · "+esc(l.note):""}</span></div><div><div class="r">${fL(l,lRem(l)||l.a)}</div><div style="text-align:right">${dueBadge(l)}</div></div></div>${lRem(l)?`<div class="trk"><i style="width:${pct(lPaid(l),l.a)}%;background:var(--grn)"></i></div><div class="s lab" style="display:flex;justify-content:space-between;margin-top:3px"><span>${fL(l,lPaid(l))} qaytgan</span><span>jami ${fL(l,l.a)}</span></div>`:""}</div>`).join(""):`<div class="empty">${lshow==="open"?(lt==="lent"?"Hozir hech kim sizdan qarzdor emas.":"Shaxsiy qarzlar yo'q."):"Yopilgan qarzlar yo'q."}</div>`}
-   <button class="btn" id="addl" style="margin-top:12px">+ Qarz yozish</button></div>
+   <button class="btn" id="addl" style="margin-top:12px">+ Qarz yozish</button></div>`}
   <div class="card"><h2>Qarzlar tahlili</h2>
    <div class="row2"><span>Jami qarzga berilgan</span><b>${f(given)}</b></div>
    <div class="row2"><span>Qaytib kelgan</span><b class="ok">${f(back)} · ${pct(back,given)}%</b></div>
@@ -488,12 +562,17 @@ function loan(){
    <p class="lab" style="margin:10px 0 0">Hamma qarzlar qaytsa va siz ham qarzlaringizni to'lasangiz, sof boyligingiz: <b class="num" style="color:var(--ink)">${f(nw.net)} so'm</b>.</p></div>`;
   document.querySelectorAll("[data-lt]").forEach(b=>b.onclick=()=>{lt=b.dataset.lt;loan()});
   document.querySelectorAll("[data-ls]").forEach(b=>b.onclick=()=>{lshow=b.dataset.ls;loan()});
-  $("addl").onclick=()=>loanForm(null);
+  const al=$("addl");if(al)al.onclick=()=>loanForm(null);
+  const om=$("overmore");if(om)om.onclick=()=>{overAll=!overAll;loan()};
+  document.querySelectorAll("[data-lv]").forEach(b=>b.onclick=()=>{lview=b.dataset.lv;loan()});
+  document.querySelectorAll("[data-pf]").forEach(b=>b.onclick=()=>{pfilter=b.dataset.pf;loan()});
+  document.querySelectorAll("[data-person]").forEach(b=>b.onclick=()=>personSheet(b.dataset.person));
+  const pqi=$("pq");if(pqi)pqi.oninput=()=>{pq=pqi.value;const p=pqi.selectionStart;loan();const n=$("pq");n.focus();n.setSelectionRange(p,p)};
   const md=$("maindebt");if(md)md.onclick=()=>mainDebtSheet();
   if(lt==="bor"&&lshow==="open"&&!nw.debt){}
 }
-function loanForm(l){
-  const L=l?{...l,pays:[...l.pays]}:{id:null,t:lt,who:"",a:0,d:today(),due:"",note:"",pays:[],bud:true,closed:false};
+function loanForm(l,presetWho){
+  const L=l?{...l,pays:[...l.pays]}:{id:null,t:lt,who:presetWho||"",a:0,d:today(),due:"",note:"",pays:[],bud:true,closed:false};
   const names=[...new Set(S.loans.map(x=>x.who))];
   const draw=()=>{$("pn").innerHTML=`<div class="grab"></div><h2 style="margin:0 0 10px;font-size:18px">${l?"Qarzni tahrirlash":"Yangi qarz"}</h2>
    <div class="seg"><button data-t="lent" class="${L.t==="lent"?"on":""}">Men berdim</button><button data-t="bor" class="${L.t==="bor"?"on":""}">Men oldim</button></div>
