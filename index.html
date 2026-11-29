@@ -174,6 +174,9 @@ table.cmp td{font-family:var(--nf)}table.cmp td:first-child{font-family:Inter,sa
 .gold{cursor:pointer;border-color:#f0d78a;background:linear-gradient(180deg,color-mix(in srgb,#f5c542 10%,var(--card)),var(--card))}
 .warnbox{border:1px solid var(--red);background:color-mix(in srgb,var(--red) 8%,var(--card));border-radius:14px;padding:12px;margin-bottom:10px;font-size:14.5px}
 .warnbox p{margin:6px 0}
+.pots{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
+.pot{border:1px solid var(--line);background:var(--card);border-radius:16px;padding:10px;text-align:left;cursor:pointer;box-shadow:var(--sh);color:var(--ink);display:flex;flex-direction:column;gap:2px;min-height:76px}
+.pot span{font:600 12.5px Inter,sans-serif;color:var(--mut)}.pot b{font:700 16px var(--nf);white-space:nowrap}.pot i{font:400 11.5px Inter,sans-serif;font-style:normal;color:var(--mut)}
 @media(max-width:380px){.mgrid{grid-template-columns:repeat(4,1fr)}.mon span{min-width:92px;font-size:14px}.hg{grid-template-columns:1fr 104px}.gauge{grid-template-columns:1fr}.cr{grid-template-columns:12px 1fr 88px 46px 40px}}
 </style>
 </head>
@@ -213,7 +216,7 @@ table.cmp td{font-family:var(--nf)}table.cmp td:first-child{font-family:Inter,sa
 </div>
 <script>
 {
-const APPV="5.4";
+const APPV="5.5";
 /* iPhone: ikki marta bosish va chimchilab kattalashtirishni o'chirish */
 ["gesturestart","gesturechange","gestureend"].forEach(ev=>document.addEventListener(ev,e=>e.preventDefault(),{passive:false}));
 document.addEventListener("touchmove",e=>{if(e.touches&&e.touches.length>1)e.preventDefault()},{passive:false});
@@ -229,10 +232,10 @@ const DEF_CATS=[
  {id:"misc",n:"Boshqa mayda",plan:300000,t:"exp",c:"#94a3b8"},
  {id:"pers",n:"Shaxsiy",plan:400000,t:"exp",c:"#f97316"},
  {id:"debt",n:"Qarz to'lovi",plan:3500000,t:"debt",c:"#e11d48"},
- {id:"main",n:"Asosiy jamg'arma",plan:4500000,t:"save",c:"#0f766e"},
- {id:"res",n:"Zaxira",plan:4500000,t:"save",c:"#d97706"}
+ {id:"res",n:"Zaxira",plan:2000000,t:"save",c:"#d97706"}
 ];
-const FIXED=["rent","kassa","elec","water","trash","phone","debt","main","res"];
+const FIXED=["rent","kassa","elec","water","trash","phone","debt","res"];
+const GOALCAT={id:"goal",n:"Maqsadga",c:"#ca8a04",t:"goal"};
 const IN_CATS=[{id:"sal",n:"Oylik (maosh)",c:"#16a34a"},{id:"inc",n:"Qo'shimcha daromad",c:"#0e9f6e"},{id:"kin",n:"Kassadan olindi",c:"#7a5af8"}];
 const PAL=["#2563eb","#9333ea","#059669","#dc2626","#0891b2","#ca8a04","#db2777","#4f46e5","#65a30d"];
 const KEY="byudjet-app-v1";
@@ -241,6 +244,8 @@ let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){S=null}
 if(!S||!Array.isArray(S.tx))S=fresh();
 if(!Array.isArray(S.goals))S.goals=[];
 if(!Array.isArray(S.loans))S.loans=[];
+if(!S.migPots){S.cats=S.cats.filter(c=>c.id!=="main");const rz=S.cats.find(c=>c.id==="res");if(rz&&(rz.plan===4500000||!rz.plan))rz.plan=2000000;
+  S.tx.forEach(t=>{if(t.cat==="main")t.cat=t.goal?"goal":"res"});S.migPots=1;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 if(!S.rate)S.rate=12000;if(!Array.isArray(S.gold))S.gold=[];
 if(!S.goldPx)S.goldPx={at:"2026-11-27",src:"Markaziy bank",sell:{5:8138000,10:16277000,20:32553000,50:81383000,100:162767000},buy:{5:6828000,10:13656000,20:27312000,50:68279000,100:136558000},dmg:{5:6759000,10:13518000,20:27036000,50:67589000,100:135179000}};if(!S.payCard)S.payCard=6;if(!S.payCash)S.payCash=10;
 /* bir martalik: noyabr 2026 sinov yozuvlarini tozalash (zaxira nusxasi saqlanadi) */
@@ -265,26 +270,27 @@ const ml=m=>OY[+m.slice(5)-1]+" "+m.slice(0,4);
 const shiftM=(m,k)=>{let y=+m.slice(0,4),mo=+m.slice(5)-1+k;y+=Math.floor(mo/12);mo=((mo%12)+12)%12;return y+"-"+pad(mo+1)};
 const daysIn=m=>new Date(+m.slice(0,4),+m.slice(5),0).getDate();
 const elapsed=m=>m<NOWM?daysIn(m):m>NOWM?0:+today().slice(8);
-const cat=id=>S.cats.find(c=>c.id===id)||IN_CATS.find(c=>c.id===id)||{id,n:"O'chirilgan",c:"#94a3b8",t:"exp"};
+const cat=id=>S.cats.find(c=>c.id===id)||IN_CATS.find(c=>c.id===id)||(id==="goal"?GOALCAT:null)||{id,n:"O'chirilgan",c:"#94a3b8",t:"exp"};
 const isFlex=c=>c.t==="exp"&&!FIXED.includes(c.id);
 const pct=(a,b)=>b?Math.round(a/b*100):0;
 
 /* ---------- CALCULATIONS ---------- */
 function stats(m){
   const tx=S.tx.filter(t=>t.d.slice(0,7)===m);
-  const by={},wd={};let spent=0,debt=0,sav=0,extra=0,kin=0,sal=0,salCard=0,salCash=0;
+  const by={},wd={};let gput=0,spent=0,debt=0,sav=0,extra=0,kin=0,sal=0,salCard=0,salCash=0;
   tx.forEach(t=>{const c=cat(t.cat);
+    if(t.k==="in"&&c.t==="goal"){gput-=t.a;wd.goal=(wd.goal||0)+t.a;return}
     if(t.k==="in"){extra+=t.a;if(t.cat==="kin")kin+=t.a;if(t.cat==="sal"){sal+=t.a;if(/naqd|налич/i.test(t.note||""))salCash+=t.a;else salCard+=t.a}if(c.t==="save")wd[t.cat]=(wd[t.cat]||0)+t.a;return}
     by[t.cat]=(by[t.cat]||0)+t.a;
-    if(c.t==="debt")debt+=t.a;else if(c.t==="save")sav+=t.a;else spent+=t.a});
+    if(c.t==="debt")debt+=t.a;else if(c.t==="save")sav+=t.a;else if(c.t==="goal")gput+=t.a;else spent+=t.a});
   let lendOut=0,lendIn=0,borIn=0,borOut=0;
   S.loans.forEach(l=>{if(!l.bud)return;const k=lK(l);if(l.d.slice(0,7)===m){if(l.t==="lent")lendOut+=l.a*k;else borIn+=l.a*k}
     l.pays.forEach(p=>{if(p.d.slice(0,7)===m){if(l.t==="lent")lendIn+=p.a*k;else borOut+=p.a*k}})});
   let goldOut=0,goldIn=0;S.gold.forEach(b=>{if(b.bud&&b.d.slice(0,7)===m)goldOut+=gCost(b);if(b.sold&&b.sold.bud&&b.sold.d.slice(0,7)===m)goldIn+=b.sold.a});
-  const inc=extra,out=spent+debt+sav;
+  const inc=extra,out=spent+debt+sav+gput;
   const flex=S.cats.filter(isFlex);
   const flexPlan=flex.reduce((a,c)=>a+c.plan,0),flexSpent=flex.reduce((a,c)=>a+(by[c.id]||0),0);
-  return{m,tx,by,wd,spent,debt,sav,extra,kin,sal,salCard,salCash,salLeft:m<(S.startM||"2026-12")?0:Math.max(0,S.salary-sal),inc,out,goldOut,goldIn,left:inc-out+lendIn+borIn-lendOut-borOut-goldOut+goldIn,flexPlan,flexSpent,lendOut,lendIn,borIn,borOut};
+  return{m,gput,tx,by,wd,spent,debt,sav,extra,kin,sal,salCard,salCash,salLeft:m<(S.startM||"2026-12")?0:Math.max(0,S.salary-sal),inc,out,goldOut,goldIn,left:inc-out+lendIn+borIn-lendOut-borOut-goldOut+goldIn,flexPlan,flexSpent,lendOut,lendIn,borIn,borOut};
 }
 const outBy=id=>S.tx.filter(t=>t.cat===id&&t.k!=="in").reduce((a,t)=>a+t.a,0);
 const inBy=id=>S.tx.filter(t=>t.cat===id&&t.k==="in").reduce((a,t)=>a+t.a,0);
@@ -293,7 +299,7 @@ const debtPlan=()=>S.cats.filter(c=>c.t==="debt").reduce((a,c)=>a+c.plan,0);
 const debtPaid=()=>S.cats.filter(c=>c.t==="debt").reduce((a,c)=>a+outBy(c.id),0);
 const debtLeft=()=>Math.max(0,S.debt-debtPaid());
 const expPlan=()=>S.cats.filter(c=>c.t==="exp").reduce((a,c)=>a+c.plan,0);
-const mainCat=()=>S.cats.find(c=>c.id==="main")||S.cats.find(c=>c.t==="save");
+const mainCat=()=>S.cats.find(c=>c.id==="res")||S.cats.find(c=>c.t==="save");
 const resCat=()=>S.cats.find(c=>c.id==="res");
 const lPaid=l=>l.pays.reduce((a,p)=>a+p.a,0);
 const lRem=l=>l.closed?0:Math.max(0,Math.round((l.a-lPaid(l))*100)/100);
@@ -317,7 +323,7 @@ const gBack=b=>gPx(b.pack==="dmg"?"dmg":"buy",b.g);
 const goldOwned=()=>S.gold.filter(b=>!b.sold);
 function goldSum(){const o=goldOwned();const g=o.reduce((a,b)=>a+b.g,0),cost=o.reduce((a,b)=>a+gCost(b),0),val=o.reduce((a,b)=>a+gVal(b),0),mkt=o.reduce((a,b)=>a+gBack(b),0);
   const sold=S.gold.filter(b=>b.sold),real=sold.reduce((a,b)=>a+b.sold.a-gCost(b),0);return{n:o.length,g,cost,val,mkt,pl:val-cost,plM:mkt-cost,sold:sold.length,real}}
-function netWorth(){const sv=S.cats.filter(c=>c.t==="save").reduce((a,c)=>a+balance(c.id),0);const gold=goldSum().val;return{sv,gold,lent:lentOut(),debt:debtLeft(),bor:borOutT(),net:sv+gold+lentOut()-debtLeft()-borOutT()}}
+function netWorth(){const sv=S.cats.filter(c=>c.t==="save").reduce((a,c)=>a+balance(c.id),0);const gold=goldSum().val,gl=goalsTotal(),cash=balUpTo(NOWM);return{cash,sv,gl,gold,lent:lentOut(),debt:debtLeft(),bor:borOutT(),net:cash+sv+gl+gold+lentOut()-debtLeft()-borOutT()}}
 function allMonths(){const st=new Set();S.tx.forEach(t=>st.add(t.d.slice(0,7)));S.loans.forEach(l=>{st.add(l.d.slice(0,7));l.pays.forEach(p=>st.add(p.d.slice(0,7)))});S.gold.forEach(b=>{st.add(b.d.slice(0,7));if(b.sold)st.add(b.sold.d.slice(0,7))});return[...st].sort()}
 function balUpTo(m){return (S.openBal||0)+allMonths().filter(x=>x<=m).reduce((a,x)=>a+stats(x).left,0)}
 const planAll=()=>S.cats.reduce((a,c)=>a+(c.plan||0),0);
@@ -332,7 +338,7 @@ function forecast(s){
   return{proj,left:daysLeft,limit,spentToday};
 }
 function score(s){
-  const sr=s.inc?s.sav/s.inc:0;
+  const sr=s.inc?(s.sav+s.gput)/s.inc:0;
   const a=Math.round(30*Math.min(1,sr/.3));
   const dp=debtPlan();const b=dp?Math.round(20*Math.min(1,s.debt/dp)):20;
   const overs=S.cats.filter(c=>c.plan&&c.t==="exp"&&(s.by[c.id]||0)>c.plan).length;
@@ -364,7 +370,7 @@ function insights(s){
   const sc=score(s);
   if(s.inc&&s.sav){if(sc.sr>=.35)add("good",`Daromadning ${Math.round(sc.sr*100)}%ini jamg'aryapsiz. Bu juda yaxshi ko'rsatkich.`);else if(sc.sr<.15)add("warn",`Jamg'arma daromadning atigi ${Math.round(sc.sr*100)}%i. Kamida 20% tavsiya etiladi.`);}
   const rc=resCat();
-  if(rc){const b=balance(rc.id),need=expPlan()*3;if(b>0&&b<need)add("info",`Zaxira ${sc.months.toFixed(1).replace(".",",")} oylik xarajatni qoplaydi. 3 oylik yostiq uchun yana ${f(need-b)} so'm kerak.`);else if(b>=need&&need)add("good",`Zaxira 3 oydan ortiq xarajatni qoplaydi. Endi ko'proq pulni asosiy jamg'armaga yo'naltirsa bo'ladi.`);}
+  if(rc){const b=balance(rc.id),need=expPlan()*3;if(b>0&&b<need)add("info",`Zaxira ${sc.months.toFixed(1).replace(".",",")} oylik xarajatni qoplaydi. 3 oylik yostiq uchun yana ${f(need-b)} so'm kerak.`);else if(b>=need&&need)add("good",`Zaxira 3 oydan ortiq xarajatni qoplaydi. Endi ko'proq pulni maqsadlarga yo'naltirsa bo'ladi.`);}
   const dl=debtLeft(),dp=debtPlan();
   if(dl&&dp){const mo=Math.ceil(dl/dp);add("info",`Qarz ${f(dl)} so'm qoldi: ${mo} oyda, ${ml(shiftM(NOWM,mo))} atrofida yopiladi. Oyiga 500 ming qo'shsangiz, ${mo-Math.ceil(dl/(dp+500000))} oy tezroq.`);}
   else if(!dl&&S.debt)add("good","Qarz to'liq yopildi! Qarz pulini endi jamg'armaga qo'shing.");
@@ -396,53 +402,60 @@ function ring(p,lbl){
 function txRow(t){const c=cat(t.cat);
   return`<div class="tx" data-edit="${t.id}"><div class="ic" style="background:${c.c}">${esc(c.n[0])}</div><div class="m"><b>${esc(c.n)}</b><span>${esc(t.note||"")}${t.note?" · ":""}${+t.d.slice(8)} ${OY[+t.d.slice(5,7)-1].toLowerCase()}</span></div><div class="a" style="color:${t.k==="in"?"var(--grn)":"inherit"};text-align:right">${t.k==="in"?"+":"−"}${t.cur==="USD"?"$"+fU(t.ua)+`<span style="display:block;font:500 11px Inter,sans-serif;color:var(--mut)">≈ ${f(t.a)}</span>`:f(t.a)}</div><span class="chev" aria-hidden="true">›</span></div>`}
 function planRows(s,list){
-  return list.map(c=>{const a=s.by[c.id]||0,p=c.plan||0,ov=p&&a>p,rest=p-a;
-    return`<div class="pl"><div class="t"><span><i class="dot" style="background:${c.c}"></i>${esc(c.n)}</span><span class="${ov?"over":""}">${f(a)} / ${sh(p)}</span></div><div class="trk"><i style="width:${p?Math.min(100,a/p*100):0}%;background:${ov?"var(--red)":c.c}"></i></div>${p?`<div class="s"><span>${pct(a,p)}%</span><span class="${ov?"over":""}">${ov?"oshdi: "+f(-rest):"qoldi: "+f(rest)}</span></div>`:""}</div>`}).join("");
+  return list.map(c=>{const a=s.by[c.id]||0,p=c.plan||0,ov=c.t==="exp"&&p&&a>p,rest=p-a;
+    return`<div class="pl"><div class="t"><span><i class="dot" style="background:${c.c}"></i>${esc(c.n)}</span><span class="${ov?"over":""}">${f(a)} / ${sh(p)}</span></div><div class="trk"><i style="width:${p?Math.min(100,a/p*100):0}%;background:${ov?"var(--red)":c.c}"></i></div>${p?`<div class="s"><span>${pct(a,p)}%</span><span class="${ov?"over":""}">${ov?"oshdi: "+f(-rest):rest<0?"ortiqcha: "+f(-rest)+" ✓":"qoldi: "+f(rest)}</span></div>`:""}</div>`}).join("");
 }
 function goalHave(){
-  const mc=mainCat();const bal=mc?balance(mc.id):0;
   const asg={};S.tx.filter(t=>t.goal).forEach(t=>{asg[t.goal]=(asg[t.goal]||0)+(t.k==="in"?-t.a:t.a)});
-  let pool=Math.max(0,bal-Object.values(asg).reduce((a,v)=>a+Math.max(0,v),0));const out={};
-  S.goals.forEach(g=>{const own=Math.max(0,asg[g.id]||0);let have=Math.min(g.target,own);const need=g.target-have;const take=Math.max(0,Math.min(need,pool));pool-=take;out[g.id]={have:have+take,own,auto:take}});
-  out._free=pool;return out;
+  const out={};S.goals.forEach(g=>{const own=Math.max(0,asg[g.id]||0);out[g.id]={have:own,own,auto:0}});return out;
 }
+const goalsTotal=()=>{const H=goalHave();return S.goals.reduce((a,g)=>a+H[g.id].have,0)};
 function goalsHTML(short){
-  const mc=mainCat();
-  const ms=[1,2,3].map(k=>stats(shiftM(NOWM,-k))).filter(x=>x.tx.length);
-  const rate=(ms.length?ms.reduce((a,x)=>a+(mc?(x.by[mc.id]||0)-(x.wd[mc.id]||0):0),0)/ms.length:0)||(mc?mc.plan:0);
   if(!S.goals.length)return`<div class="empty" style="padding:12px">Maqsad yo'q. Sozlamalarda qo'shing: masalan, "Mashina — 100 mln".</div>`;
-  const H=goalHave();let need=0;
-  return S.goals.map(g=>{const {have,own,auto}=H[g.id];need+=g.target-have;
+  const H=goalHave();const ms=[1,2,3].map(k=>shiftM(NOWM,-k));
+  return S.goals.map(g=>{const {have}=H[g.id];const left=Math.max(0,g.target-have);
+    const rate=ms.reduce((a,m)=>a+S.tx.filter(t=>t.goal==g.id&&t.d.slice(0,7)===m).reduce((x,t)=>x+(t.k==="in"?-t.a:t.a),0),0)/3;
     const done=have>=g.target;
-    const eta=done?"Yetildi 🎉":rate>0?`≈ ${ml(shiftM(NOWM,Math.ceil(need/rate)))}`:"—";
-    return`<div class="goal"><div class="row2"><span><b style="font-family:Inter">${esc(g.n)}</b></span><b>${pct(have,g.target)}%</b></div><div class="prog"><i style="width:${pct(have,g.target)}%;background:${done?"var(--grn)":"var(--co2)"}"></i></div><div class="row2 lab"><span>${f(have)} / ${sh(g.target)}</span><span>${short?"":"yetish: "}${eta}</span></div>
-     ${short?"":`<div class="lab" style="font-size:12px">${own?`shu maqsadga qo'yilgan: ${f(own)}`:""}${own&&auto?" · ":""}${auto?`umumiy jamg'armadan: ${f(auto)}`:""}</div>`}
+    const eta=done?"Yetildi 🎉":rate>0?`≈ ${ml(shiftM(NOWM,Math.ceil(left/rate)))}`:"";
+    return`<div class="goal"><div class="row2"><span><b style="font-family:Inter">🎯 ${esc(g.n)}</b></span><b>${pct(have,g.target)}%</b></div><div class="prog"><i style="width:${Math.min(100,pct(have,g.target))}%;background:${done?"var(--grn)":"var(--co2)"}"></i></div><div class="row2 lab"><span>${f(have)} / ${sh(g.target)}</span><span>${eta?(short?"":"yetish: ")+eta:left?`yana ${sh(left)}`:""}</span></div>
      <div class="btns" style="margin-top:8px"><button class="btn sm" style="width:100%" data-gadd="${g.id}">+ Pul qo'shish</button><button class="btn ghost sm" style="width:100%" data-gout="${g.id}">Olish</button></div></div>`}).join("");
 }
+function resSheet(mode){
+  const rc=resCat();if(!rc){toast("Zaxira kategoriyasi yo'q");return}
+  const bal=balance(rc.id),out=mode==="out",hb=balUpTo(NOWM>cur?NOWM:cur);
+  $("pn").innerHTML=`<div class="grab"></div><div class="lab">${out?"Zaxiradan pul olish":"Zaxiraga pul qo'yish"}</div><h2 style="margin:2px 0 6px;font-size:20px">🛟 Zaxira</h2>
+   <div class="row2"><span>Zaxirada hozir</span><b>${f(bal)}</b></div><div class="row2"><span>Oylik limit</span><b>${f(rc.plan)}</b></div><div class="row2"><span>Hisobingizda</span><b>${f(hb)}</b></div>
+   <input class="amt" id="zA" inputmode="numeric" value="${out?"":f(Math.min(rc.plan,Math.max(0,hb))||"")}" placeholder="0" aria-label="Summa">
+   <input type="date" id="zD" value="${cur===NOWM?today():cur+"-"+pad(daysIn(cur))}" style="margin:8px 0 12px">
+   <button class="btn" id="zS">${out?"Zaxiradan olish":"Zaxiraga qo'yish"}</button><button class="btn ghost" id="zC" style="margin-top:8px">Bekor qilish</button>`;
+  const a=$("zA");a.oninput=()=>{const v=parse(a.value);a.value=v?f(v):""};$("zC").onclick=closeSheet;
+  $("zS").onclick=()=>{const v=parse(a.value);if(!v)return;const t={id:Date.now(),d:$("zD").value||today(),cat:rc.id,a:v,k:out?"in":"out",note:out?"Zaxiradan olindi":"Zaxiraga qo'yildi"};S.tx.push(t);cur=t.d.slice(0,7);save();closeSheet();render();toast(`${out?"Zaxiradan olindi":"Zaxiraga qo'yildi"}: ${f(v)} · zaxirada ${f(balance(rc.id))}`,()=>{S.tx=S.tx.filter(x=>x.id!==t.id);save();render()})};
+  $("sheet").classList.add("on");
+}
 function goalSheet(id,mode,preset){
-  const g=S.goals.find(x=>x.id==id);const mc=mainCat();if(!g||!mc){toast("Avval Sozlamalarda maqsad va jamg'arma kategoriyasini qo'shing");return}
+  const g=S.goals.find(x=>x.id==id);if(!g){toast("Avval Sozlamalarda maqsad qo'shing");return}
   const H=goalHave(),have=H[g.id].have,left=Math.max(0,g.target-have),s=stats(cur);
   const extraInc=s.tx.filter(t=>t.k==="in"&&t.cat==="inc").reduce((a,t)=>a+t.a,0);
   const out=mode==="out";
-  const sugg=out?[["Hammasini",H[g.id].own||have]]:[["Bu oy bo'sh pul",Math.max(0,s.left)],["Qo'shimcha daromad",extraInc],["Maqsadgacha qolgan",left]];
+  const sugg=out?[["Hammasini",H[g.id].own||have]]:[["Hisobdagi pul",Math.max(0,balUpTo(cur))],["Qo'shimcha daromad",extraInc],["Maqsadgacha qolgan",left]];
   let amt=preset||(out?0:Math.min(left,Math.max(0,preset||extraInc||s.left)))||0;
   $("pn").innerHTML=`<div class="grab"></div><div class="lab">${out?"Maqsaddan pul olish":"Maqsadga pul qo'shish"}</div><h2 style="margin:2px 0 6px;font-size:20px">🎯 ${esc(g.n)}</h2>
    <div class="prog"><i style="width:${pct(have,g.target)}%"></i></div><div class="row2 lab"><span>${f(have)} / ${f(g.target)}</span><span>${left?`yana ${f(left)} kerak`:"yetildi 🎉"}</span></div>
    <input class="amt" id="gA" inputmode="numeric" value="${amt?f(amt):""}" placeholder="0" aria-label="Summa"><div class="lab" style="text-align:center">so'm</div>
    <div class="qa">${sugg.filter(x=>x[1]>0).map(([t,v])=>`<button data-gs="${Math.round(v)}">${t}: ${sh(v)}</button>`).join("")}</div>
    <input type="date" id="gD" value="${cur===NOWM?today():cur+"-"+pad(daysIn(cur))}" style="margin:8px 0 12px" aria-label="Sana">
-   <p class="lab" style="margin:0 0 10px">${out?"Pul maqsaddan va asosiy jamg'armadan olinadi, shu oyning bo'sh puliga qaytadi.":"Pul shu oyning bo'sh pulidan olinib, asosiy jamg'arma ichida shu maqsad uchun ajratib qo'yiladi."}</p>
+   <p class="lab" style="margin:0 0 10px">${out?"Pul shu maqsad hisobidan olinib, asosiy hisobingizga qaytadi.":"Pul asosiy hisobingizdan olinib, shu maqsadning alohida hisobiga o'tadi."}</p>
    <button class="btn" id="gS">${out?"Olish":"Maqsadga qo'shish"}</button><button class="btn ghost" id="gC" style="margin-top:8px">Bekor qilish</button>`;
   const a=$("gA");a.oninput=()=>{const v=parse(a.value);a.value=v?f(v):""};
   document.querySelectorAll("[data-gs]").forEach(b=>b.onclick=()=>{a.value=f(+b.dataset.gs)});
   $("gC").onclick=closeSheet;
   $("gS").onclick=()=>{const v=parse(a.value);if(!v){a.focus();toast("Summani kiriting");return}
-    const t={id:Date.now(),d:$("gD").value||today(),cat:mc.id,a:v,k:out?"in":"out",note:(out?"🎯 dan olindi: ":"🎯 ")+g.n,goal:g.id};
+    const t={id:Date.now(),d:$("gD").value||today(),cat:"goal",a:v,k:out?"in":"out",note:(out?"🎯 dan olindi: ":"🎯 ")+g.n,goal:g.id};
     S.tx.push(t);cur=t.d.slice(0,7);save();closeSheet();render();
     const nh=goalHave()[g.id].have;toast(out?`${f(v)} so'm maqsaddan olindi`:nh>=g.target?`🎉 "${g.n}" maqsadiga yetdingiz!`:`🎯 ${g.n}: ${pct(nh,g.target)}% · yana ${f(g.target-nh)}`,()=>{S.tx=S.tx.filter(x=>x.id!==t.id);save();render()})};
   $("sheet").classList.add("on");
 }
-const mc_bal=()=>{const mc=mainCat();return mc?balance(mc.id):0};
+const mc_bal=()=>goalsTotal();
 function home(){
   const s=stats(cur),fc=forecast(s),ins=insights(s);
   const miss=FIXED.filter(id=>S.cats.some(c=>c.id===id)&&!(s.by[id]>0));
@@ -452,6 +465,7 @@ function home(){
   ${(()=>{const bal=balUpTo(cur),pa=planAll();return`<div class="card hero"><div class="hg"><div><div class="lab">${cur<NOWM?ml(cur)+" oxirida hisobda":"Hisobimda"}</div><div class="big" style="${bal<0?"color:#ffb3c0":""}">${f(bal)}</div><div class="lab">so'm ≈ $${fU(Math.round(bal/S.rate))}</div>
    <div class="lab" style="margin-top:6px">Bu oy: <b style="color:#b9f6d0">+${sh(s.inc+s.lendIn+s.borIn+s.goldIn)}</b> · <b style="color:#ffd0d8">−${sh(s.out+s.lendOut+s.borOut+s.goldOut)}</b></div></div>${ring(pa?s.out/pa:0,"limitdan")}</div>`})()}
    ${cur===NOWM?`<div class="lim"><div><div class="lab">Kunlik limit · ${fc.left} kun qoldi</div><b>${f(fc.limit)} so'm</b></div><div style="text-align:right"><div class="lab">bugun sarflandi</div><b style="font-size:16px;color:${fc.spentToday>fc.limit?"#ffb3c0":"#fff"}">${f(fc.spentToday)}</b></div></div>`:cur<NOWM?`<div class="lim"><span class="lab">Oy yakunlandi</span><b style="font-size:16px">${s.left>=0?"Rejada ✓":"Minusda"}</b></div>`:""}</div>
+  ${(()=>{const rc=resCat(),zb=rc?balance(rc.id):0,gt=goalsTotal(),G=goldSum();return`<div class="pots"><button class="pot" id="potZ"><span>🛟 Zaxira</span><b>${sh(zb)}</b><i>${rc&&rc.plan?"limit "+sh(rc.plan)+"/oy":""}</i></button><button class="pot" id="potG"><span>🎯 Maqsadlar</span><b>${sh(gt)}</b><i>${S.goals.length} ta maqsad</i></button><button class="pot" id="potO"><span>🥇 Oltin</span><b>${sh(G.val)}</b><i>${G.n?fU(G.g)+" g":"yo'q"}</i></button></div>`})()}
   ${cur<=NOWM&&s.salLeft>0?`<div class="card" style="border-color:var(--grn)"><h2>💳 Oylik<small>${s.sal?`${f(s.sal)} tushdi`:"hali tushmagan"}</small></h2>
    <div class="prog"><i style="width:${pct(s.sal,S.salary)}%"></i></div>
    <div class="row2"><span>Kutilmoqda</span><b>${f(s.salLeft)} so'm</b></div>
@@ -466,15 +480,15 @@ function home(){
   ${(()=>{const pm=shiftM(NOWM,-1);return cur===NOWM&&stats(pm).tx.length&&!(S.seen||[]).includes(pm)?`<div class="card" style="border-color:var(--co2)"><h2>📄 ${OY[+pm.slice(5)-1]} yakunlandi!</h2><p class="lab" style="margin:0 0 10px">Oylik yakuniy hisobotingiz tayyor: nima yaxshi bo'ldi va nimani tuzatish kerak.</p><button class="btn" id="seerep" data-m="${pm}">Hisobotni ko'rish</button></div>`:""})()}
   ${s.lendOut||s.lendIn||s.borIn||s.borOut?`<div class="card" style="padding:12px 16px"><div class="row2"><span>Qarzga berildi / qaytdi</span><b><span class="up">−${f(s.lendOut)}</span> / <span class="dn">+${f(s.lendIn)}</span></b></div>${s.borIn||s.borOut?`<div class="row2"><span>Qarz olindi / qaytarildi</span><b><span class="dn">+${f(s.borIn)}</span> / <span class="up">−${f(s.borOut)}</span></b></div>`:""}</div>`:""}
   ${upcoming()}
-  <div class="kp" style="margin-bottom:14px"><div><span class="lab">Xarajatlar / limit</span><b>${f(s.spent)} <span class="lab">/ ${sh(expPlan())}</span></b></div><div><span class="lab">Qarzga</span><b style="color:var(--red)">${f(s.debt)}</b></div><div><span class="lab">Jamg'armaga</span><b class="ok">${f(s.sav)}</b></div><div><span class="lab">Qolgan qarz</span><b>${f(debtLeft())}</b></div></div>
+  <div class="kp" style="margin-bottom:14px"><div><span class="lab">Xarajatlar / limit</span><b>${f(s.spent)} <span class="lab">/ ${sh(expPlan())}</span></b></div><div><span class="lab">Qarzga</span><b style="color:var(--red)">${f(s.debt)}</b></div><div><span class="lab">Zaxira + maqsadga</span><b class="ok">${f(s.sav+s.gput)}</b></div><div><span class="lab">Qolgan qarz</span><b>${f(debtLeft())}</b></div></div>
   <div class="card"><h2>Aqlli maslahatlar<button class="btn ghost sm" id="more">Tahlil →</button></h2>${ins.slice(0,3).map(insHTML).join("")}</div>
   ${miss.length&&cur<=NOWM?`<div class="card"><h2>Majburiy to'lovlar<small>${miss.length} ta yozilmagan</small></h2><p class="lab" style="margin:0 0 10px">${esc(miss.map(id=>cat(id).n).join(", "))} — rejadagi summa bilan bir bosishda yoziladi.</p><button class="btn" id="fill">Rejadagidek kiritish</button></div>`:""}
   <div class="card"><h2>Erkin xarajatlar · limitlar<small>${f(s.flexSpent)} / ${sh(s.flexPlan)}</small></h2>${planRows(s,flex)}</div>
   <div class="card"><h2>Majburiy va jamg'arma<small>to'landi / limit</small></h2>${planRows(s,fixed)}</div>
-  <div class="card"><h2>Maqsadlar${S.goals.length?`<small>bosib pul qo'shing</small>`:""}</h2>${goalsHTML(true)}</div>
+  <div class="card" id="goalsBox"><h2>🎯 Maqsadlar<small>har biri alohida hisob</small></h2>${goalsHTML(true)}</div>
   <div class="card"><h2>Oxirgi yozuvlar<small>${s.tx.length} ta</small></h2>${recent.length?recent.map(txRow).join(""):`<div class="empty">Bu oyda hali yozuv yo'q.<br>Pastdagi <b>+</b> tugmasini bosing.</div>`}</div>`;
   $("more").onclick=()=>{rtab="month";go("rep")};
-  $("qv").onclick=()=>smartSheet(true);$("goldcard").onclick=()=>goldSheet();$("goldadd").onclick=e=>{e.stopPropagation();goldForm(null)};
+  $("qv").onclick=()=>smartSheet(true);$("potZ").onclick=()=>resSheet("in");$("potO").onclick=()=>goldSheet();$("potG").onclick=()=>{const g=$("goalsBox");if(g)g.scrollIntoView({behavior:"smooth",block:"start"})};$("goldcard").onclick=()=>goldSheet();$("goldadd").onclick=e=>{e.stopPropagation();goldForm(null)};
   const st=$("saltop");if(st)st.onclick=()=>salSheet();$("qo").onclick=()=>ocrSheet();$("qr").onclick=()=>{rtab="report";go("rep")};
   const sr=$("seerep");if(sr)sr.onclick=()=>{cur=sr.dataset.m;rtab="report";go("rep")};
   const fb=$("fill");if(fb)fb.onclick=()=>{
@@ -850,13 +864,13 @@ function daily(s){
 }
 function savingsLine(){
   const ms=[];for(let k=11;k>=0;k--)ms.push(shiftM(cur,-k));
-  const sv=S.cats.filter(c=>c.t==="save");
+  const sv=[...S.cats.filter(c=>c.t==="save"),...(S.goals.length?[GOALCAT]:[])];
   const series=sv.map(c=>{let acc=S.tx.filter(t=>t.cat===c.id&&t.d.slice(0,7)<ms[0]).reduce((a,t)=>a+(t.k==="in"?-t.a:t.a),0);return{c,pts:ms.map(m=>{const s=stats(m);return acc+=(s.by[c.id]||0)-(s.wd[c.id]||0)})}});
   const max=Math.max(1,...series.flatMap(s=>s.pts));const W=340,H=150,X=i=>8+i*(W-16)/11,Y=v=>8+(H-30)*(1-v/max);
   let g=`<line x1="0" x2="${W}" y1="${H-22}" y2="${H-22}" stroke="var(--line)"/>`;
   series.forEach((s,k)=>{g+=`<polyline fill="none" stroke="${s.c.c}" stroke-width="2.5" stroke-linejoin="round" ${k?'stroke-dasharray="6 4"':""} points="${s.pts.map((v,i)=>X(i)+","+Y(v)).join(" ")}"/><circle cx="${X(11)}" cy="${Y(s.pts[11])}" r="4" fill="${s.c.c}"/>`});
   ms.forEach((m,i)=>{if(i%2===1)g+=`<text x="${X(i)}" y="${H-6}" text-anchor="middle" font-size="9" fill="var(--mut)">${OY[+m.slice(5)-1].slice(0,3)}</text>`});
-  return`<div class="fig"><svg viewBox="0 0 ${W} ${H}">${g}</svg></div><div class="leg">${series.map(s=>`<span><i class="dot" style="background:${s.c.c}"></i>${esc(s.c.n)}</span><span>${f(balance(s.c.id))}</span><span>hozir</span>`).join("")}</div>`;
+  return`<div class="fig"><svg viewBox="0 0 ${W} ${H}">${g}</svg></div><div class="leg">${series.map(s=>`<span><i class="dot" style="background:${s.c.c}"></i>${esc(s.c.n)}</span><span>${f(s.c.id==="goal"?goalsTotal():balance(s.c.id))}</span><span>hozir</span>`).join("")}</div>`;
 }
 function compare(s){
   const p=stats(shiftM(s.m,-1));
@@ -893,9 +907,11 @@ function repMonth(){
   $("rbody").innerHTML=`
   <div class="card"><h2>Moliyaviy salomatlik<small>${ml(cur)}</small></h2><div class="gauge"><div style="text-align:center">${gauge(sc)}<div style="font:700 16px var(--nf);color:${sc.lbl[1]}">${sc.lbl[0]}</div></div><div class="fac">${sc.parts.map(p=>`<div class="row2"><span>${p[0]}</span><b>${p[1]}/${p[2]}</b></div><div class="trk" style="margin:0 0 6px"><i style="width:${pct(p[1],p[2])}%;background:${sc.lbl[1]}"></i></div>`).join("")}</div></div></div>
   <div class="card"><h2>Aqlli tahlil<small>${ins.length} ta xulosa</small></h2>${ins.map(insHTML).join("")}<div class="btns" style="margin-top:12px"><button class="btn ghost" id="copy">Nusxalash</button><button class="btn ghost" id="share">Telegramga ulashish</button></div></div>
-  ${(()=>{const n=netWorth();return`<div class="card"><h2>Sof boylik<small>bugungi holat</small></h2><div class="big" style="color:${n.net>=0?"var(--grn)":"var(--red)"}">${f(n.net)}</div><div class="lab" style="margin-bottom:10px">so'm = jamg'arma + oltin + sizga qaytadigan − qarzlaringiz</div>
-   ${n.gold?`<div class="row2"><span>Oltin (bank sotish narxida)</span><b class="ok">+${f(n.gold)}</b></div>`:""}
-   <div class="row2"><span>Jamg'arma (asosiy + zaxira)</span><b class="ok">+${f(n.sv)}</b></div><div class="row2"><span>Sizga qaytishi kerak</span><b class="ok">+${f(n.lent)}</b></div><div class="row2"><span>Asosiy qarz</span><b class="up">−${f(n.debt)}</b></div><div class="row2"><span>Shaxsiy olingan qarzlar</span><b class="up">−${f(n.bor)}</b></div></div>`})()}
+  ${(()=>{const n=netWorth();return`<div class="card"><h2>Sof boylik<small>bugungi holat</small></h2><div class="big" style="color:${n.net>=0?"var(--grn)":"var(--red)"}">${f(n.net)}</div><div class="lab" style="margin-bottom:10px">so'm = hisob + zaxira + maqsadlar + oltin + sizga qaytadigan − qarzlaringiz</div>
+   <div class="row2"><span>💳 Hisobda</span><b class="ok">+${f(n.cash)}</b></div>
+   <div class="row2"><span>🛟 Zaxira</span><b class="ok">+${f(n.sv)}</b></div>
+   <div class="row2"><span>🎯 Maqsadlar</span><b class="ok">+${f(n.gl)}</b></div>
+   <div class="row2"><span>🥇 Oltin (bank sotish narxida)</span><b class="ok">+${f(n.gold)}</b></div><div class="row2"><span>Sizga qaytishi kerak</span><b class="ok">+${f(n.lent)}</b></div><div class="row2"><span>Asosiy qarz</span><b class="up">−${f(n.debt)}</b></div><div class="row2"><span>Shaxsiy olingan qarzlar</span><b class="up">−${f(n.bor)}</b></div></div>`})()}
   <div class="card"><h2>Erkin xarajatlar prognozi<small>oziq-ovqat, mayda, shaxsiy</small></h2>
    ${[["Sarflandi",s.flexSpent,"var(--co2)"],["Oy oxiriga prognoz",fc.proj,fc.proj>s.flexPlan?"var(--red)":"var(--grn)"],["Reja",s.flexPlan,"var(--mut)"]].map(r=>`<div class="row2"><span>${r[0]}</span><b>${f(r[1])}</b></div><div class="trk" style="height:10px;margin:2px 0 8px"><i style="width:${r[1]/fmax*100}%;background:${r[2]}"></i></div>`).join("")}
    <p class="lab" style="margin:4px 0 0">${cur===NOWM?`Kuniga ${f(fc.limit)} so'mdan oshirmasangiz, oy rejada yopiladi.`:cur<NOWM?"Oy yakunlangan, prognoz haqiqiy natijaga teng.":"Oy hali boshlanmagan."}</p></div>
@@ -935,7 +951,7 @@ function sett(){
    <div class="row2" style="margin:10px 0"><span>Rejalar jami</span><b class="${S.cats.reduce((a,c)=>a+c.plan,0)>S.salary?"over":""}">${f(S.cats.reduce((a,c)=>a+c.plan,0))} / ${f(S.salary)}</b></div>
    <p class="lab" style="margin:0 0 10px">"Kun" — har oyning nechanchi sanasida to'lanishi (masalan kvartira 5). Belgilansa, ilova to'lovni eslatadi.</p>
    <button class="btn ghost" id="addc">+ Kategoriya qo'shish</button></div>
-  <div class="card"><h2>Maqsadlar<small>asosiy jamg'armadan</small></h2>
+  <div class="card"><h2>Maqsadlar<small>har biri alohida hisob</small></h2>
    ${S.goals.map((g,i)=>`<div class="cr" style="grid-template-columns:1fr 118px 40px"><input data-gn="${i}" value="${esc(g.n)}" aria-label="Maqsad nomi"><input class="n" inputmode="numeric" data-gt="${i}" value="${f(g.target)}" aria-label="Summa"><button class="x" data-gd="${i}" aria-label="O'chirish">×</button></div>`).join("")||`<p class="lab" style="margin:0 0 8px">Masalan: Mashina — 100 000 000, Uy uchun boshlang'ich to'lov — 150 000 000.</p>`}
    <button class="btn ghost" id="addg" style="margin-top:8px">+ Maqsad qo'shish</button></div>
   <div id="voicebox"></div>
@@ -1024,7 +1040,7 @@ function drawSheet(){
   $("sv").onclick=()=>{if(F.cur==="USD"){F.rate=F.rate||S.rate;usd()}if(!F.a){a.focus();toast("Summani kiriting");return}
     if(F.k==="out"&&!F._ok){const c=cat(F.cat),m=F.d.slice(0,7),st=stats(m),prev=F.id?(S.tx.find(x=>x.id===F.id)||{a:0}).a:0;
       const used=(st.by[c.id]||0)-prev,after=used+F.a,bal=balUpTo(NOWM>m?NOWM:m)+prev,warn=[];
-      if(c.plan&&after>c.plan)warn.push(`<b>${esc(c.n)}</b> limiti ${f(c.plan)} so'm. Bu xarajat bilan ${f(after)} bo'ladi — limitdan <b class="up">${f(after-c.plan)} so'm oshadi</b>.`);
+      if(c.t==="exp"&&c.plan&&after>c.plan)warn.push(`<b>${esc(c.n)}</b> limiti ${f(c.plan)} so'm. Bu xarajat bilan ${f(after)} bo'ladi — limitdan <b class="up">${f(after-c.plan)} so'm oshadi</b>.`);
       if(F.a>bal)warn.push(`Hisobingizda <b>${f(Math.max(0,bal))} so'm</b> bor. Bu xarajatdan keyin hisob <b class="up">${f(bal-F.a)}</b> bo'ladi (minus).`);
       if(warn.length){const box=$("lw2")||document.createElement("div");box.id="lw2";box.className="warnbox";box.innerHTML=`<b>⚠️ Diqqat</b>${warn.map(w=>`<p>${w}</p>`).join("")}<div class="btns"><button class="btn" id="lwYes" style="background:var(--red)">Baribir yozilsin</button><button class="btn ghost" id="lwNo">Bekor qilish</button></div>`;
         $("toast").classList.remove("on");$("sv").before(box);$("sv").style.display="none";box.scrollIntoView({block:"center"});
@@ -1033,9 +1049,9 @@ function drawSheet(){
     const wasEdit=!!F.id;
     if(wasEdit){const i=S.tx.findIndex(t=>t.id===F.id);S.tx[i]={...F}}else S.tx.push({...F,id:Date.now()});
     cur=F.d.slice(0,7);save();closeSheet();render();
-    const c=cat(F.cat),s=stats(cur),over=F.k!=="in"&&c.plan&&(s.by[c.id]||0)>c.plan;
+    const c=cat(F.cat),s=stats(cur),over=F.k!=="in"&&c.t==="exp"&&c.plan&&(s.by[c.id]||0)>c.plan;
     if(!wasEdit&&F.k==="in"&&F.cat==="inc"&&S.goals.length){const gi=S.goals.find(g=>goalHave()[g.id].have<g.target)||S.goals[0];const amt=F.a;toast(`Qo'shildi: ${f(amt)} so'm. Maqsadga yo'naltirasizmi?`,()=>goalSheet(gi.id,"in",amt),"🎯 Maqsadga");return}
-    const usedP=c.plan?(s.by[c.id]||0)/c.plan:0;
+    const usedP=c.plan&&c.t==="exp"?(s.by[c.id]||0)/c.plan:0;
     toast(over?`⚠ ${c.n} limitdan ${f((s.by[c.id]||0)-c.plan)} so'm oshdi`:F.k!=="in"&&usedP>=.8?`${c.n}: limitning ${Math.round(usedP*100)}% ishlatildi · qoldi ${f(c.plan-(s.by[c.id]||0))}`:wasEdit?"O'zgartirildi":`Qo'shildi: ${F.cur==="USD"?"$"+fU(F.ua)+" ≈ ":""}${f(F.a)} so'm`)};
   const d=$("del");if(d)d.onclick=()=>{const i=S.tx.findIndex(t=>t.id===F.id),old=S.tx[i];S.tx.splice(i,1);save();closeSheet();render();toast("O'chirildi",()=>{S.tx.push(old);save();render()})};
   hint();
@@ -1432,7 +1448,7 @@ function monthReport(m){
 let rtab="month";
 function repReport(){
   const R=monthReport(cur),s=R.s,stars="★★★★★".slice(0,Math.max(1,Math.round(R.sc.tot/20)))+"☆☆☆☆☆".slice(0,5-Math.max(1,Math.round(R.sc.tot/20)));
-  const mainC=mainCat();const moved=S.tx.some(t=>t.note==="Oy qoldig'i"&&t.d===lastDay(cur));
+  const mainC=resCat();const moved=S.tx.some(t=>t.note==="Oy qoldig'i"&&t.d===lastDay(cur));
   $("rbody").innerHTML=`
   <div class="card hero" style="text-align:center"><div class="lab">${R.done?"Oylik yakuniy hisobot":"Oraliq hisobot · "+elapsed(cur)+"/"+daysIn(cur)+" kun"}</div>
    <div style="font:700 24px var(--nf);margin:6px 0 2px">${ml(cur)}</div><div style="font-size:24px;letter-spacing:3px;color:#ffd54a">${stars}</div>
@@ -1442,7 +1458,7 @@ function repReport(){
   <div class="card"><h2>🛠 Nimani tuzatish kerak<small>${R.fix.length}</small></h2>${R.fix.length?R.fix.map(x=>`<div class="ins"><i class="lv-warn">!</i><span>${esc(x.t)}<br><b style="font-weight:600;color:var(--co2)">→ ${esc(x.a)}</b></span></div>`).join(""):`<p class="lab" style="margin:0">Tuzatadigan jiddiy narsa yo'q. Shunday davom eting! 👏</p>`}</div>
   <div class="card"><h2>Reja va natija</h2><table class="cmp"><tr><th>Kategoriya</th><th>Reja</th><th>Haqiqiy</th><th></th></tr>${S.cats.map(c=>{const a=s.by[c.id]||0;const ok=c.t==="exp"?a<=c.plan:a>=c.plan;return`<tr><td><i class="dot" style="background:${c.c}"></i>${esc(c.n)}</td><td>${sh(c.plan)}</td><td>${sh(a)}</td><td>${!c.plan&&!a?"":ok?"✅":c.t==="exp"?"🔴":"🟡"}</td></tr>`}).join("")}</table></div>
   ${R.top.length?`<div class="card"><h2>Eng katta xarajatlar</h2>${R.top.map(txRow).join("")}</div>`:""}
-  ${R.done&&R.next>0&&mainC?`<div class="card"><h2>Oy qoldig'i: ${f(R.next)} so'm</h2><p class="lab" style="margin:0 0 10px">Bu pul hech qayerga yozilmagan. Uni asosiy jamg'armaga o'tkazsangiz, maqsadlaringizga tezroq yetasiz.</p>${moved?`<p class="ok" style="margin:0">✓ O'tkazilgan</p>`:`<button class="btn" id="movel">Jamg'armaga o'tkazish</button>`}</div>`:""}
+  ${R.done&&R.next>0&&mainC?`<div class="card"><h2>Oy qoldig'i: ${f(R.next)} so'm</h2><p class="lab" style="margin:0 0 10px">Bu pul hech qayerga yozilmagan. Hisobingizda qoladi. Xohlasangiz, zaxiraga o'tkazing.</p>${moved?`<p class="ok" style="margin:0">✓ O'tkazilgan</p>`:`<button class="btn" id="movel">Zaxiraga o'tkazish</button>`}</div>`:""}
   <div class="card"><h2>Kelasi oy uchun maqsad</h2>
    <div class="row2"><span>Erkin xarajatlar</span><b>${f(s.flexPlan)} gacha</b></div>
    <div class="row2"><span>Kunlik me'yor</span><b>${f(s.flexPlan/daysIn(shiftM(cur,1)))}</b></div>
@@ -1452,7 +1468,7 @@ function repReport(){
   const txt=[`📄 ${ml(cur)} — ${R.done?"yakuniy hisobot":"oraliq hisobot"}`,`${stars} ${R.sc.tot}/100 · ${R.head}`,``,`💵 Daromad: ${f(s.inc)}`,`🛒 Xarajat: ${f(s.spent)}`,`💰 Jamg'arildi: ${f(s.sav)}`,`💳 Qarzga: ${f(s.debt)} (qoldi ${f(debtLeft())})`,``,`✅ Yaxshi:`,...R.good.map(t=>"• "+t),``,`🛠 Tuzatish kerak:`,...R.fix.map(x=>"• "+x.t+" → "+x.a)].join("\n");
   $("rcopy").onclick=async()=>{try{await navigator.clipboard.writeText(txt);toast("Nusxalandi")}catch(e){toast("Nusxalab bo'lmadi")}};
   $("rshare").onclick=async()=>{try{if(navigator.share)await navigator.share({text:txt});else{await navigator.clipboard.writeText(txt);toast("Nusxalandi — Telegramga joylang")}}catch(e){}};
-  const mv=$("movel");if(mv)mv.onclick=()=>{const t={id:Date.now(),d:lastDay(cur),cat:mainC.id,a:R.next,k:"out",note:"Oy qoldig'i"};S.tx.push(t);save();render();toast(`${f(R.next)} so'm jamg'armaga o'tkazildi`,()=>{S.tx=S.tx.filter(x=>x.id!==t.id);save();render()})};
+  const mv=$("movel");if(mv)mv.onclick=()=>{const t={id:Date.now(),d:lastDay(cur),cat:mainC.id,a:R.next,k:"out",note:"Oy qoldig'i"};S.tx.push(t);save();render();toast(`${f(R.next)} so'm zaxiraga o'tkazildi`,()=>{S.tx=S.tx.filter(x=>x.id!==t.id);save();render()})};
 }
 
 /* ---------- YEARLY PLAN ---------- */
