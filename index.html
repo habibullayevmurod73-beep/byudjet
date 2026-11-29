@@ -174,7 +174,7 @@ table.cmp td{font-family:var(--nf)}table.cmp td:first-child{font-family:Inter,sa
 .gold{cursor:pointer;border-color:#f0d78a;background:linear-gradient(180deg,color-mix(in srgb,#f5c542 10%,var(--card)),var(--card))}
 .warnbox{border:1px solid var(--red);background:color-mix(in srgb,var(--red) 8%,var(--card));border-radius:14px;padding:12px;margin-bottom:10px;font-size:14.5px}
 .warnbox p{margin:6px 0}
-.pots{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
+.pots{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:14px}.pots .pot{grid-column:span 2}.pots .pot:nth-child(n+4){grid-column:span 3}
 .pot{border:1px solid var(--line);background:var(--card);border-radius:16px;padding:10px;text-align:left;cursor:pointer;box-shadow:var(--sh);color:var(--ink);display:flex;flex-direction:column;gap:2px;min-height:76px}
 .pot span{font:600 12.5px Inter,sans-serif;color:var(--mut)}.pot b{font:700 16px var(--nf);white-space:nowrap}.pot i{font:400 11.5px Inter,sans-serif;font-style:normal;color:var(--mut)}
 @media(max-width:380px){.mgrid{grid-template-columns:repeat(4,1fr)}.mon span{min-width:92px;font-size:14px}.hg{grid-template-columns:1fr 104px}.gauge{grid-template-columns:1fr}.cr{grid-template-columns:12px 1fr 88px 46px 40px}}
@@ -216,7 +216,7 @@ table.cmp td{font-family:var(--nf)}table.cmp td:first-child{font-family:Inter,sa
 </div>
 <script>
 {
-const APPV="5.5";
+const APPV="5.6";
 /* iPhone: ikki marta bosish va chimchilab kattalashtirishni o'chirish */
 ["gesturestart","gesturechange","gestureend"].forEach(ev=>document.addEventListener(ev,e=>e.preventDefault(),{passive:false}));
 document.addEventListener("touchmove",e=>{if(e.touches&&e.touches.length>1)e.preventDefault()},{passive:false});
@@ -465,7 +465,9 @@ function home(){
   ${(()=>{const bal=balUpTo(cur),pa=planAll();return`<div class="card hero"><div class="hg"><div><div class="lab">${cur<NOWM?ml(cur)+" oxirida hisobda":"Hisobimda"}</div><div class="big" style="${bal<0?"color:#ffb3c0":""}">${f(bal)}</div><div class="lab">so'm ≈ $${fU(Math.round(bal/S.rate))}</div>
    <div class="lab" style="margin-top:6px">Bu oy: <b style="color:#b9f6d0">+${sh(s.inc+s.lendIn+s.borIn+s.goldIn)}</b> · <b style="color:#ffd0d8">−${sh(s.out+s.lendOut+s.borOut+s.goldOut)}</b></div></div>${ring(pa?s.out/pa:0,"limitdan")}</div>`})()}
    ${cur===NOWM?`<div class="lim"><div><div class="lab">Kunlik limit · ${fc.left} kun qoldi</div><b>${f(fc.limit)} so'm</b></div><div style="text-align:right"><div class="lab">bugun sarflandi</div><b style="font-size:16px;color:${fc.spentToday>fc.limit?"#ffb3c0":"#fff"}">${f(fc.spentToday)}</b></div></div>`:cur<NOWM?`<div class="lim"><span class="lab">Oy yakunlandi</span><b style="font-size:16px">${s.left>=0?"Rejada ✓":"Minusda"}</b></div>`:""}</div>
-  ${(()=>{const rc=resCat(),zb=rc?balance(rc.id):0,gt=goalsTotal(),G=goldSum();return`<div class="pots"><button class="pot" id="potZ"><span>🛟 Zaxira</span><b>${sh(zb)}</b><i>${rc&&rc.plan?"limit "+sh(rc.plan)+"/oy":""}</i></button><button class="pot" id="potG"><span>🎯 Maqsadlar</span><b>${sh(gt)}</b><i>${S.goals.length} ta maqsad</i></button><button class="pot" id="potO"><span>🥇 Oltin</span><b>${sh(G.val)}</b><i>${G.n?fU(G.g)+" g":"yo'q"}</i></button></div>`})()}
+  ${(()=>{const rc=resCat(),zb=rc?balance(rc.id):0,gt=goalsTotal(),G=goldSum();return`<div class="pots"><button class="pot" id="potZ"><span>🛟 Zaxira</span><b>${sh(zb)}</b><i>${rc&&rc.plan?"limit "+sh(rc.plan)+"/oy":""}</i></button><button class="pot" id="potG"><span>🎯 Maqsadlar</span><b>${sh(gt)}</b><i>${S.goals.length} ta maqsad</i></button><button class="pot" id="potO"><span>🥇 Oltin</span><b>${sh(G.val)}</b><i>${G.n?fU(G.g)+" g":"yo'q"}</i></button>
+   <button class="pot" id="potL"><span>↙ Berilgan qarzlar</span><b style="color:var(--grn)">${sh(lentOut())}</b><i>${S.loans.filter(l=>l.t==="lent"&&lRem(l)>0).length} ta faol${S.loans.some(l=>l.t==="lent"&&lOver(l))?" · ⚠ muddati o'tgan":""}</i></button>
+   <button class="pot" id="potB"><span>↗ Olingan qarzlar</span><b style="color:var(--red)">${sh(debtLeft()+borOutT())}</b><i>${S.loans.filter(l=>l.t==="bor"&&lRem(l)>0).length+(debtLeft()?1:0)} ta faol</i></button></div>`})()}
   ${cur<=NOWM&&s.salLeft>0?`<div class="card" style="border-color:var(--grn)"><h2>💳 Oylik<small>${s.sal?`${f(s.sal)} tushdi`:"hali tushmagan"}</small></h2>
    <div class="prog"><i style="width:${pct(s.sal,S.salary)}%"></i></div>
    <div class="row2"><span>Kutilmoqda</span><b>${f(s.salLeft)} so'm</b></div>
@@ -488,7 +490,7 @@ function home(){
   <div class="card" id="goalsBox"><h2>🎯 Maqsadlar<small>har biri alohida hisob</small></h2>${goalsHTML(true)}</div>
   <div class="card"><h2>Oxirgi yozuvlar<small>${s.tx.length} ta</small></h2>${recent.length?recent.map(txRow).join(""):`<div class="empty">Bu oyda hali yozuv yo'q.<br>Pastdagi <b>+</b> tugmasini bosing.</div>`}</div>`;
   $("more").onclick=()=>{rtab="month";go("rep")};
-  $("qv").onclick=()=>smartSheet(true);$("potZ").onclick=()=>resSheet("in");$("potO").onclick=()=>goldSheet();$("potG").onclick=()=>{const g=$("goalsBox");if(g)g.scrollIntoView({behavior:"smooth",block:"start"})};$("goldcard").onclick=()=>goldSheet();$("goldadd").onclick=e=>{e.stopPropagation();goldForm(null)};
+  $("qv").onclick=()=>smartSheet(true);$("potZ").onclick=()=>resSheet("in");$("potO").onclick=()=>goldSheet();$("potL").onclick=()=>{lt="lent";lshow="open";lview="list";go("loan")};$("potB").onclick=()=>{lt="bor";lshow="open";lview="list";go("loan")};$("potG").onclick=()=>{const g=$("goalsBox");if(g)g.scrollIntoView({behavior:"smooth",block:"start"})};$("goldcard").onclick=()=>goldSheet();$("goldadd").onclick=e=>{e.stopPropagation();goldForm(null)};
   const st=$("saltop");if(st)st.onclick=()=>salSheet();$("qo").onclick=()=>ocrSheet();$("qr").onclick=()=>{rtab="report";go("rep")};
   const sr=$("seerep");if(sr)sr.onclick=()=>{cur=sr.dataset.m;rtab="report";go("rep")};
   const fb=$("fill");if(fb)fb.onclick=()=>{
