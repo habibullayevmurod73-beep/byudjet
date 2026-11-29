@@ -216,7 +216,7 @@ table.cmp td{font-family:var(--nf)}table.cmp td:first-child{font-family:Inter,sa
 </div>
 <script>
 {
-const APPV="5.8";
+const APPV="5.9";
 /* iPhone: ikki marta bosish va chimchilab kattalashtirishni o'chirish */
 ["gesturestart","gesturechange","gestureend"].forEach(ev=>document.addEventListener(ev,e=>e.preventDefault(),{passive:false}));
 document.addEventListener("touchmove",e=>{if(e.touches&&e.touches.length>1)e.preventDefault()},{passive:false});
@@ -554,7 +554,7 @@ function goldSheet(){
   document.querySelectorAll("[data-gss]").forEach(b=>b.onclick=()=>{goldShowSold=b.dataset.gss==="1";goldSheet()});
   document.querySelectorAll("[data-gold]").forEach(b=>b.onclick=()=>goldForm(S.gold.find(x=>String(x.id)===b.dataset.gold)));
   $("gAdd").onclick=()=>goldForm(null);$("gCl").onclick=closeSheet;$("gMan").onclick=goldPriceForm;
-  $("gUpd").onclick=async()=>{$("gUpd").textContent="...";const ok=await fetchGold(true);toast(ok?"Oltin narxi yangilandi":"Avtomatik olib bo'lmadi — cbu.uz dan qo'lda kiriting");goldSheet();render()};
+  $("gUpd").onclick=async()=>{$("gUpd").textContent="...";const ok=await fetchGold(true);toast(ok?`Oltin narxi yangilandi (${dfmt(S.goldPx.at)})`:"Hozircha yangi narx yo'q — keyinroq urinib ko'ring yoki qo'lda kiriting");goldSheet();render()};
   $("sheet").classList.add("on");
 }
 function goldForm(b){
@@ -600,9 +600,14 @@ function goldPriceForm(){
   $("gpS").onclick=()=>{document.querySelectorAll("[data-gp]").forEach(el=>{const [k,w]=el.dataset.gp.split(":");P[k][w]=parse(el.value)});P.at=today();P.src="qo'lda";save();render();goldSheet();toast("Narxlar saqlandi")};
   $("gpB").onclick=goldSheet;
 }
+async function loadPrices(){try{const r=await fetch("prices.json?t="+Date.now(),{cache:"no-store"});if(r.ok)return await r.json()}catch(e){}return null}
 async function fetchGold(force){
   if(!force&&S.goldPx.at===today())return false;
-  try{const r=await fetch("https://cbu.uz/uz/banknotes-coins/gold-bars/prices/",{cache:"no-store"});if(!r.ok)return false;
+  const pj=await loadPrices();
+  if(pj&&pj.gold&&pj.gold.sell&&+pj.gold.sell[10]>1e6){const n=o=>Object.fromEntries(Object.entries(o).map(([k,v])=>[+k,+v]));
+    const at=pj.gold.date||pj.updated;if(force||!S.goldPx.at||at>=S.goldPx.at||S.goldPx.src!=="qo'lda"){S.goldPx={sell:n(pj.gold.sell),buy:n(pj.gold.buy),dmg:n(pj.gold.dmg),at,src:"Markaziy bank"};save();return true}}
+  for(const u of ["https://cbu.uz/uz/banknotes-coins/gold-bars/prices/","https://api.allorigins.win/raw?url="+encodeURIComponent("https://cbu.uz/uz/banknotes-coins/gold-bars/prices/")])
+  try{const r=await fetch(u,{cache:"no-store"});if(!r.ok)continue;
     const txt=(await r.text()).replace(/<[^>]+>/g," ").replace(/&nbsp;|\u00a0/g," ").replace(/\s+/g," ");
     const re=/(5|10|20|50|100)\s*gramm\s*([\d\s]+?)\s*so.m\s*([\d\s]+?)\s*so.m\s*([\d\s]+?)\s*so.m/g;let m,n=0;const P={sell:{},buy:{},dmg:{}};
     while((m=re.exec(txt))){const w=+m[1];P.sell[w]=+m[2].replace(/\s/g,"");P.buy[w]=+m[3].replace(/\s/g,"");P.dmg[w]=+m[4].replace(/\s/g,"");n++}
@@ -1631,6 +1636,7 @@ async function importLoansFile(fl){
 }
 async function fetchRate(force){
   if(!force&&S.rateAt===today())return false;
+  {const pj=await loadPrices();if(pj&&pj.usd&&pj.usd.rate>1000&&(force||S.rateSrc!=="qo'lda"||!S.rateAt||pj.usd.date>S.rateAt)){S.rate=Math.round(pj.usd.rate);S.rateAt=pj.usd.date;S.rateSrc="Markaziy bank";save();return true}}
   const tryJ=async(u,pick,src)=>{try{const r=await fetch(u,{cache:"no-store"});if(!r.ok)return 0;const v=pick(await r.json());if(v>1000&&v<100000){S.rate=Math.round(v);S.rateAt=today();S.rateSrc=src;save();return 1}}catch(e){}return 0};
   return await tryJ("https://cbu.uz/uz/arkhiv-kursov-valyut/json/USD/",j=>parseFloat(j&&j[0]&&j[0].Rate),"Markaziy bank")
       || await tryJ("https://open.er-api.com/v6/latest/USD",j=>j&&j.rates&&j.rates.UZS,"open.er-api.com");
