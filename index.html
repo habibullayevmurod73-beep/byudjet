@@ -210,7 +210,7 @@ table.cmp td{font-family:var(--nf)}table.cmp td:first-child{font-family:Inter,sa
 </div>
 <script>
 {
-const APPV="4.9";
+const APPV="5.0";
 /* iPhone: ikki marta bosish va chimchilab kattalashtirishni o'chirish */
 ["gesturestart","gesturechange","gestureend"].forEach(ev=>document.addEventListener(ev,e=>e.preventDefault(),{passive:false}));
 document.addEventListener("touchmove",e=>{if(e.touches&&e.touches.length>1)e.preventDefault()},{passive:false});
@@ -238,7 +238,8 @@ let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){S=null}
 if(!S||!Array.isArray(S.tx))S=fresh();
 if(!Array.isArray(S.goals))S.goals=[];
 if(!Array.isArray(S.loans))S.loans=[];
-if(!S.rate)S.rate=12000;if(!S.payCard)S.payCard=6;if(!S.payCash)S.payCash=10;
+if(!S.rate)S.rate=12000;if(!Array.isArray(S.gold))S.gold=[];
+if(!S.goldPx)S.goldPx={at:"2026-11-27",src:"Markaziy bank",sell:{5:8138000,10:16277000,20:32553000,50:81383000,100:162767000},buy:{5:6828000,10:13656000,20:27312000,50:68279000,100:136558000},dmg:{5:6759000,10:13518000,20:27036000,50:67589000,100:135179000}};if(!S.payCard)S.payCard=6;if(!S.payCash)S.payCash=10;
 /* bir martalik: noyabr 2026 sinov yozuvlarini tozalash (zaxira nusxasi saqlanadi) */
 try{if(!localStorage.getItem("byudjet-clean-nov26")){const rm=S.tx.filter(t=>t.d.startsWith("2026-11"));localStorage.setItem("byudjet-clean-nov26","1");
   if(rm.length){localStorage.setItem("byudjet-nov26-backup",JSON.stringify(rm));S.tx=S.tx.filter(t=>!t.d.startsWith("2026-11"));localStorage.setItem(KEY,JSON.stringify(S));
@@ -276,10 +277,11 @@ function stats(m){
   let lendOut=0,lendIn=0,borIn=0,borOut=0;
   S.loans.forEach(l=>{if(!l.bud)return;const k=lK(l);if(l.d.slice(0,7)===m){if(l.t==="lent")lendOut+=l.a*k;else borIn+=l.a*k}
     l.pays.forEach(p=>{if(p.d.slice(0,7)===m){if(l.t==="lent")lendIn+=p.a*k;else borOut+=p.a*k}})});
+  let goldOut=0,goldIn=0;S.gold.forEach(b=>{if(b.bud&&b.d.slice(0,7)===m)goldOut+=gCost(b);if(b.sold&&b.sold.bud&&b.sold.d.slice(0,7)===m)goldIn+=b.sold.a});
   const inc=extra,out=spent+debt+sav;
   const flex=S.cats.filter(isFlex);
   const flexPlan=flex.reduce((a,c)=>a+c.plan,0),flexSpent=flex.reduce((a,c)=>a+(by[c.id]||0),0);
-  return{m,tx,by,wd,spent,debt,sav,extra,kin,sal,salCard,salCash,salLeft:Math.max(0,S.salary-sal),inc,out,left:inc-out+lendIn+borIn-lendOut-borOut,flexPlan,flexSpent,lendOut,lendIn,borIn,borOut};
+  return{m,tx,by,wd,spent,debt,sav,extra,kin,sal,salCard,salCash,salLeft:Math.max(0,S.salary-sal),inc,out,goldOut,goldIn,left:inc-out+lendIn+borIn-lendOut-borOut-goldOut+goldIn,flexPlan,flexSpent,lendOut,lendIn,borIn,borOut};
 }
 const outBy=id=>S.tx.filter(t=>t.cat===id&&t.k!=="in").reduce((a,t)=>a+t.a,0);
 const inBy=id=>S.tx.filter(t=>t.cat===id&&t.k==="in").reduce((a,t)=>a+t.a,0);
@@ -304,7 +306,14 @@ const dfmt=d=>d?`${+d.slice(8)} ${OY[+d.slice(5,7)-1].toLowerCase()}${d.slice(0,
 const addDays=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x.getFullYear()+"-"+pad(x.getMonth()+1)+"-"+pad(x.getDate())};
 function dueBadge(l){if(l.closed||!lRem(l))return`<span class="badge b-grn">Yopilgan</span>`;if(!l.due)return`<span class="badge b-mut">Muddatsiz</span>`;
   const k=dBetween(today(),l.due);return k<0?`<span class="badge b-red">${-k} kun o'tdi</span>`:k<=7?`<span class="badge b-amb">${k?k+" kun qoldi":"bugun"}</span>`:`<span class="badge b-mut">${dfmt(l.due)} gacha</span>`}
-function netWorth(){const sv=S.cats.filter(c=>c.t==="save").reduce((a,c)=>a+balance(c.id),0);return{sv,lent:lentOut(),debt:debtLeft(),bor:borOutT(),net:sv+lentOut()-debtLeft()-borOutT()}}
+const GW=[5,10,20,50,100];
+function gPx(kind,g){const t=S.goldPx[kind]||{};if(t[g])return t[g];const per=GW.filter(w=>t[w]).map(w=>t[w]/w);if(!per.length)return 0;const near=GW.filter(w=>t[w]).sort((a,b)=>Math.abs(a-g)-Math.abs(b-g))[0];return Math.round(t[near]/near*g)}
+const gCost=b=>b.cur==="USD"?Math.round(b.price*(b.rate||S.rate)):b.price;
+const gVal=b=>gPx(b.pack==="dmg"?"dmg":"buy",b.g);
+const goldOwned=()=>S.gold.filter(b=>!b.sold);
+function goldSum(){const o=goldOwned();const g=o.reduce((a,b)=>a+b.g,0),cost=o.reduce((a,b)=>a+gCost(b),0),val=o.reduce((a,b)=>a+gVal(b),0),mkt=o.reduce((a,b)=>a+gPx("sell",b.g),0);
+  const sold=S.gold.filter(b=>b.sold),real=sold.reduce((a,b)=>a+b.sold.a-gCost(b),0);return{n:o.length,g,cost,val,mkt,pl:val-cost,plM:mkt-cost,sold:sold.length,real}}
+function netWorth(){const sv=S.cats.filter(c=>c.t==="save").reduce((a,c)=>a+balance(c.id),0);const gold=goldSum().val;return{sv,gold,lent:lentOut(),debt:debtLeft(),bor:borOutT(),net:sv+gold+lentOut()-debtLeft()-borOutT()}}
 function forecast(s){
   const e=elapsed(s.m),d=daysIn(s.m);
   if(!e)return{proj:0,daily:s.flexPlan/d,left:d,limit:s.flexPlan/d};
@@ -448,10 +457,11 @@ function home(){
   ${miss.length&&cur<=NOWM?`<div class="card"><h2>Majburiy to'lovlar<small>${miss.length} ta yozilmagan</small></h2><p class="lab" style="margin:0 0 10px">${esc(miss.map(id=>cat(id).n).join(", "))} — rejadagi summa bilan bir bosishda yoziladi.</p><button class="btn" id="fill">Rejadagidek kiritish</button></div>`:""}
   <div class="card"><h2>Erkin xarajatlar<small>${f(s.flexSpent)} / ${sh(s.flexPlan)}</small></h2>${planRows(s,flex)}</div>
   <div class="card"><h2>Majburiy va jamg'arma<small>sarflandi / reja</small></h2>${planRows(s,fixed)}</div>
+  ${(()=>{const G=goldSum();return`<div class="card" id="goldcard" style="cursor:pointer"><h2>🥇 Oltin<small>${G.n?`${fU(G.g)} g · ${G.n} ta quyma`:"bosib qo'shing"}</small></h2>${G.n?`<div class="row2"><span>Hozirgi qiymati</span><b>${f(G.val)}</b></div><div class="row2"><span>Olingan narxi</span><b>${f(G.cost)}</b></div><div class="row2"><span>Foyda / zarar</span><b class="${G.pl>=0?"ok":"up"}">${G.pl>=0?"+":""}${f(G.pl)} (${G.cost?(G.pl/G.cost*100).toFixed(1).replace(".",","):0}%)</b></div>`:`<p class="lab" style="margin:0">Oltin quymalaringizni yozing: ilova Markaziy bank narxida qiymatini va foydangizni hisoblaydi.</p>`}</div>`})()}
   <div class="card"><h2>Maqsadlar${S.goals.length?`<small>bosib pul qo'shing</small>`:""}</h2>${goalsHTML(true)}</div>
   <div class="card"><h2>Oxirgi yozuvlar<small>${s.tx.length} ta</small></h2>${recent.length?recent.map(txRow).join(""):`<div class="empty">Bu oyda hali yozuv yo'q.<br>Pastdagi <b>+</b> tugmasini bosing.</div>`}</div>`;
   $("more").onclick=()=>{rtab="month";go("rep")};
-  $("qv").onclick=()=>smartSheet(true);
+  $("qv").onclick=()=>smartSheet(true);$("goldcard").onclick=()=>goldSheet();
   const st=$("saltop");if(st)st.onclick=()=>salSheet();$("qo").onclick=()=>ocrSheet();$("qr").onclick=()=>{rtab="report";go("rep")};
   const sr=$("seerep");if(sr)sr.onclick=()=>{cur=sr.dataset.m;rtab="report";go("rep")};
   const fb=$("fill");if(fb)fb.onclick=()=>{
@@ -488,6 +498,86 @@ function salSheet(){
      const n=stats(cur);toast(n.salLeft?`Oylik: ${f(v)} qo'shildi · yana ${f(n.salLeft)} kutilmoqda`:`Oylik to'liq tushdi: ${f(n.sal)} so'm ✓`,()=>{S.tx=S.tx.filter(x=>x.id!==t.id);save();render()})};
   };
   draw();$("sheet").classList.add("on");
+}
+/* ---------- OLTIN ---------- */
+let goldShowSold=false;
+function goldSheet(){
+  const G=goldSum(),P=S.goldPx;const list=S.gold.filter(b=>goldShowSold?b.sold:!b.sold).sort((a,b)=>b.d.localeCompare(a.d));
+  const per=G.g?G.cost/G.g:0,nowPer=gPx("buy",10)/10;
+  $("pn").innerHTML=`<div class="grab"></div><h2 style="margin:0 0 2px;font-size:20px">🥇 Oltin quymalar</h2>
+   <div class="lab">${G.n} ta quyma · jami ${fU(G.g)} gramm</div>
+   <div class="lab" style="margin-top:12px">Hozirgi qiymati (bank qaytarib sotib oladigan narx)</div>
+   <div class="big">${f(G.val)}</div>
+   <div class="row2"><span>Olingan narxi jami</span><b>${f(G.cost)}</b></div>
+   <div class="row2"><span>Foyda / zarar</span><b class="${G.pl>=0?"ok":"up"}">${G.pl>=0?"+":""}${f(G.pl)} · ${G.cost?(G.pl/G.cost*100).toFixed(1).replace(".",","):0}%</b></div>
+   <div class="row2"><span>Bankning sotish narxida</span><b>${f(G.mkt)} <span class="lab">(${G.plM>=0?"+":""}${f(G.plM)})</span></b></div>
+   ${G.g?`<div class="row2"><span>O'rtacha olingan narx, 1 g</span><b>${f(per)}</b></div><div class="row2"><span>Bugungi qaytarib sotish, 1 g</span><b>${f(nowPer)}</b></div>`:""}
+   ${G.sold?`<div class="row2"><span>Sotilganlardan foyda</span><b class="${G.real>=0?"ok":"up"}">${G.real>=0?"+":""}${f(G.real)}</b></div>`:""}
+   <div class="chips" style="margin:12px 0 4px"><button class="chip ${!goldShowSold?"on":""}" data-gss="0">Mavjud (${G.n})</button><button class="chip ${goldShowSold?"on":""}" data-gss="1">Sotilgan (${G.sold})</button></div>
+   ${list.length?list.map(b=>{const c=gCost(b),v=b.sold?b.sold.a:gVal(b),pl=v-c;return`<div class="ln" data-gold="${b.id}"><div class="top"><div class="ic" style="background:#ca8a04">${b.g}g</div><div class="m"><b>${fU(b.g)} gramm${b.note?" · "+esc(b.note):""}</b><span>${dfmt(b.d)} · ${b.cur==="USD"?"$"+fU(b.price):f(b.price)+" so'm"} · 1g ≈ ${f(c/b.g)}</span></div><div style="text-align:right"><div class="r">${f(v)}</div><span class="badge ${pl>=0?"b-grn":"b-red"}">${pl>=0?"+":""}${c?(pl/c*100).toFixed(1).replace(".",","):0}%</span></div><span class="chev">›</span></div></div>`}).join(""):`<div class="empty">${goldShowSold?"Sotilgan quyma yo'q.":"Hali quyma qo'shilmagan."}</div>`}
+   <button class="btn" id="gAdd" style="margin-top:12px;background:#ca8a04">+ Quyma qo'shish</button>
+   <h2 style="font-size:15px;margin:18px 0 4px">Markaziy bank narxlari<small class="lab" style="font-weight:400"> · ${esc(P.at?dfmt(P.at):"")}${P.src?" · "+esc(P.src):""}</small></h2>
+   <table class="cmp"><tr><th>Og'irligi</th><th>Bank sotadi</th><th>Bank oladi</th></tr>${GW.map(w=>`<tr><td>${w} g</td><td>${sh(P.sell[w]||0)}</td><td>${sh(P.buy[w]||0)}</td></tr>`).join("")}</table>
+   <div class="btns" style="margin-top:10px"><button class="btn ghost" id="gUpd">Narxni yangilash</button><button class="btn ghost" id="gMan">Qo'lda kiritish</button></div>
+   <p class="lab" style="margin:8px 0 0">Qiymat bankning <b>qaytarib sotib olish</b> narxida hisoblanadi: sotsangiz, qo'lingizga shuncha tegadi. Narxlar: <a href="https://cbu.uz/uz/banknotes-coins/gold-bars/prices/" target="_blank" rel="noopener" style="color:var(--co2)">cbu.uz</a></p>
+   <button class="btn ghost" id="gCl" style="margin-top:10px">Yopish</button>`;
+  document.querySelectorAll("[data-gss]").forEach(b=>b.onclick=()=>{goldShowSold=b.dataset.gss==="1";goldSheet()});
+  document.querySelectorAll("[data-gold]").forEach(b=>b.onclick=()=>goldForm(S.gold.find(x=>String(x.id)===b.dataset.gold)));
+  $("gAdd").onclick=()=>goldForm(null);$("gCl").onclick=closeSheet;$("gMan").onclick=goldPriceForm;
+  $("gUpd").onclick=async()=>{$("gUpd").textContent="...";const ok=await fetchGold(true);toast(ok?"Oltin narxi yangilandi":"Avtomatik olib bo'lmadi — cbu.uz dan qo'lda kiriting");goldSheet();render()};
+  $("sheet").classList.add("on");
+}
+function goldForm(b){
+  const B=b?{...b}:{id:null,g:10,price:0,d:today(),note:"",pack:"ok",bud:false};let other=!GW.includes(B.g);
+  const draw=()=>{const c=B.price?gCost(B):0,v=gPx(B.pack==="dmg"?"dmg":"buy",B.g);
+   $("pn").innerHTML=`<div class="grab"></div><h2 style="margin:0 0 10px;font-size:18px">${b?"Quymani tahrirlash":"Oltin quyma qo'shish"}</h2>
+   <div class="lab">Og'irligi</div><div class="chips" style="margin:6px 0 8px">${GW.map(w=>`<button class="chip ${!other&&B.g===w?"on":""}" data-gw="${w}">${w} g</button>`).join("")}<button class="chip ${other?"on":""}" data-gw="o">Boshqa</button></div>
+   ${other?`<input class="n" id="gG" inputmode="decimal" value="${B.g||""}" placeholder="gramm" style="margin-bottom:8px">`:""}
+   <div class="lab">Qanchaga olgansiz (jami)</div>
+   <div class="seg" style="width:180px;margin:6px auto 0"><button data-gc="UZS" class="${B.cur!=="USD"?"on":""}">so'm</button><button data-gc="USD" class="${B.cur==="USD"?"on":""}">$ dollar</button></div>
+   <input class="amt" id="gP" inputmode="decimal" value="${B.price?(B.cur==="USD"?B.price:f(B.price)):""}" placeholder="0" aria-label="Narx">
+   <div class="lab" style="text-align:center" id="gInfo">${c?`1 gramm ≈ ${f(c/B.g)} so'm · hozir ${f(v)} so'm turadi (${v-c>=0?"+":""}${f(v-c)})`:`Bugun bank ${f(gPx("sell",B.g))} ga sotmoqda`}</div>
+   <div class="g2" style="margin-top:10px"><label class="lab">Olingan sana<input type="date" id="gD" value="${B.d}"></label><label class="lab">Qadog'i<select id="gK"><option value="ok" ${B.pack!=="dmg"?"selected":""}>But</option><option value="dmg" ${B.pack==="dmg"?"selected":""}>Ochilgan / shikastlangan</option></select></label></div>
+   <input id="gN" placeholder="Izoh: qayerdan, seriya raqami..." value="${esc(B.note)}" style="margin-bottom:10px">
+   ${b?"":`<label class="tog"><input type="checkbox" id="gB" ${B.bud?"checked":""}> Shu oyning pulidan olindi (byudjetdan ayirilsin)</label>`}
+   <button class="btn" id="gS" style="background:#ca8a04">${b?"Saqlash":"Qo'shish"}</button>
+   ${b&&!b.sold?`<button class="btn ghost" id="gSell" style="margin-top:8px">💰 Sotdim</button>`:""}
+   ${b&&b.sold?`<p class="lab" style="margin:8px 0 0">Sotilgan: ${dfmt(b.sold.d)} · ${f(b.sold.a)} so'm</p><button class="btn ghost" id="gUnsell" style="margin-top:8px">Sotilmagan deb belgilash</button>`:""}
+   ${b?`<button class="btn red" id="gX" style="margin-top:8px">O'chirish</button>`:""}
+   <button class="btn ghost" id="gBack" style="margin-top:8px">Orqaga</button>`;
+   const rd=()=>{const gi=$("gG");if(gi)B.g=parseD(gi.value);B.price=B.cur==="USD"?parseD($("gP").value):parse($("gP").value);B.d=$("gD").value||B.d;B.pack=$("gK").value;B.note=$("gN").value;const bb=$("gB");if(bb)B.bud=bb.checked};
+   document.querySelectorAll("[data-gw]").forEach(x=>x.onclick=()=>{rd();if(x.dataset.gw==="o"){other=true}else{other=false;B.g=+x.dataset.gw}draw()});
+   document.querySelectorAll("[data-gc]").forEach(x=>x.onclick=()=>{rd();const nc=x.dataset.gc;if(nc===(B.cur||"UZS"))return;if(nc==="USD"){B.cur="USD";B.rate=S.rate;B.price=B.price?Math.round(B.price/S.rate*100)/100:0}else{B.price=B.price?Math.round(B.price*(B.rate||S.rate)):0;delete B.cur;delete B.rate}draw()});
+   const gp=$("gP");gp.oninput=()=>{if(B.cur!=="USD"){const v=parse(gp.value);gp.value=v?f(v):""}rd();const c=gCost(B),v=gPx(B.pack==="dmg"?"dmg":"buy",B.g);$("gInfo").textContent=c&&B.g?`1 gramm ≈ ${f(c/B.g)} so'm · hozir ${f(v)} so'm turadi (${v-c>=0?"+":""}${f(v-c)})`:""};
+   $("gBack").onclick=goldSheet;
+   $("gS").onclick=()=>{rd();if(!B.g){toast("Og'irlikni kiriting");return}if(!B.price){$("gP").focus();toast("Narxni kiriting");return}if(B.cur==="USD"&&!B.rate)B.rate=S.rate;
+     if(b){const i=S.gold.findIndex(x=>x.id===b.id);S.gold[i]=B}else{B.id=Date.now();S.gold.push(B)}save();render();goldSheet();toast(b?"Saqlandi":`${fU(B.g)} g oltin qo'shildi`)};
+   const sl=$("gSell");if(sl)sl.onclick=()=>{const v=gVal(b);$("pn").innerHTML=`<div class="grab"></div><h2 style="margin:0 0 8px;font-size:18px">${fU(b.g)} g quymani sotish</h2><div class="lab">Qanchaga sotdingiz?</div><input class="amt" id="sA" inputmode="numeric" value="${f(v)}"><input type="date" id="sD" value="${today()}" style="margin:8px 0"><label class="tog"><input type="checkbox" id="sB" checked> Pul shu oyning kirimiga qo'shilsin</label><button class="btn" id="sS">Sotildi</button><button class="btn ghost" id="sC" style="margin-top:8px">Orqaga</button>`;
+     const a=$("sA");a.oninput=()=>{const x=parse(a.value);a.value=x?f(x):""};$("sC").onclick=()=>goldForm(b);
+     $("sS").onclick=()=>{const x=parse(a.value);if(!x)return;b.sold={a:x,d:$("sD").value||today(),bud:$("sB").checked};save();render();goldSheet();toast(`Sotildi: ${x-gCost(b)>=0?"+":""}${f(x-gCost(b))} so'm foyda`)}};
+   const us=$("gUnsell");if(us)us.onclick=()=>{delete b.sold;save();render();goldSheet()};
+   let arm=false;const gx=$("gX");if(gx)gx.onclick=()=>{if(!arm){arm=true;gx.textContent="Yana bosing";return}const i=S.gold.findIndex(x=>x.id===b.id);S.gold.splice(i,1);save();render();goldSheet();toast("O'chirildi",()=>{S.gold.splice(i,0,b);save();render();goldSheet()})};
+  };
+  draw();$("sheet").classList.add("on");
+}
+function goldPriceForm(){
+  const P=S.goldPx;
+  $("pn").innerHTML=`<div class="grab"></div><h2 style="margin:0 0 6px;font-size:18px">Oltin narxlarini kiritish</h2>
+   <p class="lab" style="margin:0 0 10px"><a href="https://cbu.uz/uz/banknotes-coins/gold-bars/prices/" target="_blank" rel="noopener" style="color:var(--co2)">cbu.uz</a> sahifasidagi jadvaldan ko'chiring.</p>
+   <table class="cmp"><tr><th>Og'irligi</th><th>Bank sotadi</th><th>Bank oladi (qadog'i but)</th><th>Shikastlangan</th></tr>${GW.map(w=>`<tr><td>${w} g</td>${["sell","buy","dmg"].map(k=>`<td><input class="n" inputmode="numeric" data-gp="${k}:${w}" value="${f(P[k][w]||0)}" style="min-height:38px;padding:6px;font-size:14px"></td>`).join("")}</tr>`).join("")}</table>
+   <button class="btn" id="gpS" style="margin-top:12px">Saqlash</button><button class="btn ghost" id="gpB" style="margin-top:8px">Orqaga</button>`;
+  document.querySelectorAll("[data-gp]").forEach(el=>el.oninput=()=>{const v=parse(el.value);el.value=v?f(v):""});
+  $("gpS").onclick=()=>{document.querySelectorAll("[data-gp]").forEach(el=>{const [k,w]=el.dataset.gp.split(":");P[k][w]=parse(el.value)});P.at=today();P.src="qo'lda";save();render();goldSheet();toast("Narxlar saqlandi")};
+  $("gpB").onclick=goldSheet;
+}
+async function fetchGold(force){
+  if(!force&&S.goldPx.at===today())return false;
+  try{const r=await fetch("https://cbu.uz/uz/banknotes-coins/gold-bars/prices/",{cache:"no-store"});if(!r.ok)return false;
+    const txt=(await r.text()).replace(/<[^>]+>/g," ").replace(/&nbsp;|\u00a0/g," ").replace(/\s+/g," ");
+    const re=/(5|10|20|50|100)\s*gramm\s*([\d\s]+?)\s*so.m\s*([\d\s]+?)\s*so.m\s*([\d\s]+?)\s*so.m/g;let m,n=0;const P={sell:{},buy:{},dmg:{}};
+    while((m=re.exec(txt))){const w=+m[1];P.sell[w]=+m[2].replace(/\s/g,"");P.buy[w]=+m[3].replace(/\s/g,"");P.dmg[w]=+m[4].replace(/\s/g,"");n++}
+    if(n>=3&&P.sell[10]>1e6){S.goldPx={...P,at:today(),src:"Markaziy bank"};save();return true}}catch(e){}
+  return false;
 }
 /* ---------- LOANS ---------- */
 let overAll=false,lt="lent",lshow="open",lview="list",pq="",pfilter="debt";
@@ -790,7 +880,8 @@ function repMonth(){
   $("rbody").innerHTML=`
   <div class="card"><h2>Moliyaviy salomatlik<small>${ml(cur)}</small></h2><div class="gauge"><div style="text-align:center">${gauge(sc)}<div style="font:700 16px var(--nf);color:${sc.lbl[1]}">${sc.lbl[0]}</div></div><div class="fac">${sc.parts.map(p=>`<div class="row2"><span>${p[0]}</span><b>${p[1]}/${p[2]}</b></div><div class="trk" style="margin:0 0 6px"><i style="width:${pct(p[1],p[2])}%;background:${sc.lbl[1]}"></i></div>`).join("")}</div></div></div>
   <div class="card"><h2>Aqlli tahlil<small>${ins.length} ta xulosa</small></h2>${ins.map(insHTML).join("")}<div class="btns" style="margin-top:12px"><button class="btn ghost" id="copy">Nusxalash</button><button class="btn ghost" id="share">Telegramga ulashish</button></div></div>
-  ${(()=>{const n=netWorth();return`<div class="card"><h2>Sof boylik<small>bugungi holat</small></h2><div class="big" style="color:${n.net>=0?"var(--grn)":"var(--red)"}">${f(n.net)}</div><div class="lab" style="margin-bottom:10px">so'm = sizda bor + sizga qaytadigan − sizning qarzlaringiz</div>
+  ${(()=>{const n=netWorth();return`<div class="card"><h2>Sof boylik<small>bugungi holat</small></h2><div class="big" style="color:${n.net>=0?"var(--grn)":"var(--red)"}">${f(n.net)}</div><div class="lab" style="margin-bottom:10px">so'm = jamg'arma + oltin + sizga qaytadigan − qarzlaringiz</div>
+   ${n.gold?`<div class="row2"><span>Oltin (qaytarib sotish narxida)</span><b class="ok">+${f(n.gold)}</b></div>`:""}
    <div class="row2"><span>Jamg'arma (asosiy + zaxira)</span><b class="ok">+${f(n.sv)}</b></div><div class="row2"><span>Sizga qaytishi kerak</span><b class="ok">+${f(n.lent)}</b></div><div class="row2"><span>Asosiy qarz</span><b class="up">−${f(n.debt)}</b></div><div class="row2"><span>Shaxsiy olingan qarzlar</span><b class="up">−${f(n.bor)}</b></div></div>`})()}
   <div class="card"><h2>Erkin xarajatlar prognozi<small>oziq-ovqat, mayda, shaxsiy</small></h2>
    ${[["Sarflandi",s.flexSpent,"var(--co2)"],["Oy oxiriga prognoz",fc.proj,fc.proj>s.flexPlan?"var(--red)":"var(--grn)"],["Reja",s.flexPlan,"var(--mut)"]].map(r=>`<div class="row2"><span>${r[0]}</span><b>${f(r[1])}</b></div><div class="trk" style="height:10px;margin:2px 0 8px"><i style="width:${r[1]/fmax*100}%;background:${r[2]}"></i></div>`).join("")}
@@ -861,7 +952,7 @@ function sett(){
   $("upd").onclick=async()=>{toast("Yangilanmoqda...");try{const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)));const rs=await navigator.serviceWorker.getRegistrations();await Promise.all(rs.map(r=>r.update()))}catch(e){}location.replace(location.pathname+"?v="+Date.now())};
   $("limp").onchange=e=>{const fl=e.target.files[0];e.target.value="";if(fl)importLoansFile(fl)};
   $("csv").onclick=()=>{const q=v=>`"${String(v??"").replace(/"/g,'""')}"`;
-    const rows=[["Sana","Turi","Kategoriya","Summa (so'm)","Dollar","Kurs","Izoh"],...[...S.tx].sort((a,b)=>a.d.localeCompare(b.d)).map(t=>[t.d,t.k==="in"?"Kirim":"Chiqim",cat(t.cat).n,t.a,t.cur==="USD"?t.ua:"",t.cur==="USD"?t.rate:"",t.note||""]),[],["QARZLAR"],["Sana","Turi","Kim","Valyuta","Summa","Qaytgan","Qolgan","Muddat","Izoh"],...S.loans.map(l=>[l.d,l.t==="lent"?"Berilgan":"Olingan",l.who,l.cur==="USD"?"USD":"so'm",l.a,lPaid(l),lRem(l),l.due||"",l.note||""])];
+    const rows=[["Sana","Turi","Kategoriya","Summa (so'm)","Dollar","Kurs","Izoh"],...[...S.tx].sort((a,b)=>a.d.localeCompare(b.d)).map(t=>[t.d,t.k==="in"?"Kirim":"Chiqim",cat(t.cat).n,t.a,t.cur==="USD"?t.ua:"",t.cur==="USD"?t.rate:"",t.note||""]),[],["QARZLAR"],["Sana","Turi","Kim","Valyuta","Summa","Qaytgan","Qolgan","Muddat","Izoh"],...S.loans.map(l=>[l.d,l.t==="lent"?"Berilgan":"Olingan",l.who,l.cur==="USD"?"USD":"so'm",l.a,lPaid(l),lRem(l),l.due||"",l.note||""]),[],["OLTIN"],["Sana","Gramm","Narx","Valyuta","Narx (so'm)","Hozirgi qiymat","Foyda","Sotilgan","Izoh"],...S.gold.map(b=>[b.d,b.g,b.price,b.cur==="USD"?"USD":"so'm",gCost(b),b.sold?b.sold.a:gVal(b),(b.sold?b.sold.a:gVal(b))-gCost(b),b.sold?b.sold.d:"",b.note||""])];
     const b=new Blob(["\ufeff"+rows.map(r=>r.map(q).join(";")).join("\r\n")],{type:"text/csv;charset=utf-8"});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="byudjet-"+today()+".csv";document.body.appendChild(a);a.click();a.remove();toast("CSV fayl yuklandi — Excelda oching")};
   $("exp").onclick=()=>{const b=new Blob([JSON.stringify(S,null,1)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="byudjet-zaxira-"+today()+".json";document.body.appendChild(a);a.click();a.remove();toast("Zaxira fayl yuklandi")};
   $("imp").onchange=e=>{const fl=e.target.files[0];if(!fl)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!Array.isArray(d.tx)||!Array.isArray(d.cats))throw 0;if(!Array.isArray(d.goals))d.goals=[];if(!Array.isArray(d.loans))d.loans=[];const old=S;S=d;save();render();toast("Ma'lumotlar tiklandi",()=>{S=old;save();render()})}catch(err){toast("Fayl noto'g'ri")}};r.readAsText(fl)};
@@ -1471,6 +1562,7 @@ document.querySelector("main").addEventListener("touchend",e=>{if(sx===null)retu
 
 render();
 setTimeout(()=>fetchRate(false).then(ok=>{if(ok&&view!=="set")render()}),1500);
+setTimeout(()=>fetchGold(false).then(ok=>{if(ok&&view==="home"&&!$("sheet").classList.contains("on"))render()}),2500);
 if(SEC.pin){showLock("unlock");setTimeout(tryBio,400)}
 if("serviceWorker" in navigator&&location.protocol==="https:"){
   navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>{r.update();document.addEventListener("visibilitychange",()=>{if(!document.hidden)r.update()})}).catch(()=>{});
