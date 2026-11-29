@@ -1,5 +1,5 @@
 // Byudjet service worker: har doim avval eng yangi versiyani oladi, internet bo'lmasa saqlanganini ko'rsatadi
-const CACHE = "byudjet-v21";
+const CACHE = "byudjet-v22";
 const FILES = ["./", "./index.html", "./manifest.json", "./icon-192.png", "./icon-512.png", "./icon-180.png"];
 
 self.addEventListener("install", e => {
