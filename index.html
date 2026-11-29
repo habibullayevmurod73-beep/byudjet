@@ -210,7 +210,7 @@ table.cmp td{font-family:var(--nf)}table.cmp td:first-child{font-family:Inter,sa
 </div>
 <script>
 {
-const APPV="4.8";
+const APPV="4.9";
 /* iPhone: ikki marta bosish va chimchilab kattalashtirishni o'chirish */
 ["gesturestart","gesturechange","gestureend"].forEach(ev=>document.addEventListener(ev,e=>e.preventDefault(),{passive:false}));
 document.addEventListener("touchmove",e=>{if(e.touches&&e.touches.length>1)e.preventDefault()},{passive:false});
@@ -382,16 +382,48 @@ function planRows(s,list){
   return list.map(c=>{const a=s.by[c.id]||0,p=c.plan||0,ov=p&&a>p,rest=p-a;
     return`<div class="pl"><div class="t"><span><i class="dot" style="background:${c.c}"></i>${esc(c.n)}</span><span class="${ov?"over":""}">${f(a)} / ${sh(p)}</span></div><div class="trk"><i style="width:${p?Math.min(100,a/p*100):0}%;background:${ov?"var(--red)":c.c}"></i></div>${p?`<div class="s"><span>${pct(a,p)}%</span><span class="${ov?"over":""}">${ov?"oshdi: "+f(-rest):"qoldi: "+f(rest)}</span></div>`:""}</div>`}).join("");
 }
+function goalHave(){
+  const mc=mainCat();const bal=mc?balance(mc.id):0;
+  const asg={};S.tx.filter(t=>t.goal).forEach(t=>{asg[t.goal]=(asg[t.goal]||0)+(t.k==="in"?-t.a:t.a)});
+  let pool=Math.max(0,bal-Object.values(asg).reduce((a,v)=>a+Math.max(0,v),0));const out={};
+  S.goals.forEach(g=>{const own=Math.max(0,asg[g.id]||0);let have=Math.min(g.target,own);const need=g.target-have;const take=Math.max(0,Math.min(need,pool));pool-=take;out[g.id]={have:have+take,own,auto:take}});
+  out._free=pool;return out;
+}
 function goalsHTML(short){
-  const mc=mainCat();let pool=mc?balance(mc.id):0;
+  const mc=mainCat();
   const ms=[1,2,3].map(k=>stats(shiftM(NOWM,-k))).filter(x=>x.tx.length);
   const rate=(ms.length?ms.reduce((a,x)=>a+(mc?(x.by[mc.id]||0)-(x.wd[mc.id]||0):0),0)/ms.length:0)||(mc?mc.plan:0);
   if(!S.goals.length)return`<div class="empty" style="padding:12px">Maqsad yo'q. Sozlamalarda qo'shing: masalan, "Mashina — 100 mln".</div>`;
-  let need=0;
-  return S.goals.map(g=>{const have=Math.max(0,Math.min(g.target,pool));pool-=have;need+=g.target;
+  const H=goalHave();let need=0;
+  return S.goals.map(g=>{const {have,own,auto}=H[g.id];need+=g.target-have;
     const done=have>=g.target;
-    const eta=done?"Yetildi 🎉":rate>0?`≈ ${ml(shiftM(NOWM,Math.ceil((need-mc_bal())/rate)))}`:"—";
-    return`<div class="goal"><div class="row2"><span><b style="font-family:Inter">${esc(g.n)}</b></span><b>${pct(have,g.target)}%</b></div><div class="prog"><i style="width:${pct(have,g.target)}%;background:${done?"var(--grn)":"var(--co2)"}"></i></div><div class="row2 lab"><span>${f(have)} / ${sh(g.target)}</span><span>${short?"":"yetish: "}${eta}</span></div></div>`}).join("");
+    const eta=done?"Yetildi 🎉":rate>0?`≈ ${ml(shiftM(NOWM,Math.ceil(need/rate)))}`:"—";
+    return`<div class="goal"><div class="row2"><span><b style="font-family:Inter">${esc(g.n)}</b></span><b>${pct(have,g.target)}%</b></div><div class="prog"><i style="width:${pct(have,g.target)}%;background:${done?"var(--grn)":"var(--co2)"}"></i></div><div class="row2 lab"><span>${f(have)} / ${sh(g.target)}</span><span>${short?"":"yetish: "}${eta}</span></div>
+     ${short?"":`<div class="lab" style="font-size:12px">${own?`shu maqsadga qo'yilgan: ${f(own)}`:""}${own&&auto?" · ":""}${auto?`umumiy jamg'armadan: ${f(auto)}`:""}</div>`}
+     <div class="btns" style="margin-top:8px"><button class="btn sm" style="width:100%" data-gadd="${g.id}">+ Pul qo'shish</button><button class="btn ghost sm" style="width:100%" data-gout="${g.id}">Olish</button></div></div>`}).join("");
+}
+function goalSheet(id,mode,preset){
+  const g=S.goals.find(x=>x.id==id);const mc=mainCat();if(!g||!mc){toast("Avval Sozlamalarda maqsad va jamg'arma kategoriyasini qo'shing");return}
+  const H=goalHave(),have=H[g.id].have,left=Math.max(0,g.target-have),s=stats(cur);
+  const extraInc=s.tx.filter(t=>t.k==="in"&&t.cat==="inc").reduce((a,t)=>a+t.a,0);
+  const out=mode==="out";
+  const sugg=out?[["Hammasini",H[g.id].own||have]]:[["Bu oy bo'sh pul",Math.max(0,s.left)],["Qo'shimcha daromad",extraInc],["Maqsadgacha qolgan",left]];
+  let amt=preset||(out?0:Math.min(left,Math.max(0,preset||extraInc||s.left)))||0;
+  $("pn").innerHTML=`<div class="grab"></div><div class="lab">${out?"Maqsaddan pul olish":"Maqsadga pul qo'shish"}</div><h2 style="margin:2px 0 6px;font-size:20px">🎯 ${esc(g.n)}</h2>
+   <div class="prog"><i style="width:${pct(have,g.target)}%"></i></div><div class="row2 lab"><span>${f(have)} / ${f(g.target)}</span><span>${left?`yana ${f(left)} kerak`:"yetildi 🎉"}</span></div>
+   <input class="amt" id="gA" inputmode="numeric" value="${amt?f(amt):""}" placeholder="0" aria-label="Summa"><div class="lab" style="text-align:center">so'm</div>
+   <div class="qa">${sugg.filter(x=>x[1]>0).map(([t,v])=>`<button data-gs="${Math.round(v)}">${t}: ${sh(v)}</button>`).join("")}</div>
+   <input type="date" id="gD" value="${cur===NOWM?today():cur+"-"+pad(daysIn(cur))}" style="margin:8px 0 12px" aria-label="Sana">
+   <p class="lab" style="margin:0 0 10px">${out?"Pul maqsaddan va asosiy jamg'armadan olinadi, shu oyning bo'sh puliga qaytadi.":"Pul shu oyning bo'sh pulidan olinib, asosiy jamg'arma ichida shu maqsad uchun ajratib qo'yiladi."}</p>
+   <button class="btn" id="gS">${out?"Olish":"Maqsadga qo'shish"}</button><button class="btn ghost" id="gC" style="margin-top:8px">Bekor qilish</button>`;
+  const a=$("gA");a.oninput=()=>{const v=parse(a.value);a.value=v?f(v):""};
+  document.querySelectorAll("[data-gs]").forEach(b=>b.onclick=()=>{a.value=f(+b.dataset.gs)});
+  $("gC").onclick=closeSheet;
+  $("gS").onclick=()=>{const v=parse(a.value);if(!v){a.focus();toast("Summani kiriting");return}
+    const t={id:Date.now(),d:$("gD").value||today(),cat:mc.id,a:v,k:out?"in":"out",note:(out?"🎯 dan olindi: ":"🎯 ")+g.n,goal:g.id};
+    S.tx.push(t);cur=t.d.slice(0,7);save();closeSheet();render();
+    const nh=goalHave()[g.id].have;toast(out?`${f(v)} so'm maqsaddan olindi`:nh>=g.target?`🎉 "${g.n}" maqsadiga yetdingiz!`:`🎯 ${g.n}: ${pct(nh,g.target)}% · yana ${f(g.target-nh)}`,()=>{S.tx=S.tx.filter(x=>x.id!==t.id);save();render()})};
+  $("sheet").classList.add("on");
 }
 const mc_bal=()=>{const mc=mainCat();return mc?balance(mc.id):0};
 function home(){
@@ -416,7 +448,7 @@ function home(){
   ${miss.length&&cur<=NOWM?`<div class="card"><h2>Majburiy to'lovlar<small>${miss.length} ta yozilmagan</small></h2><p class="lab" style="margin:0 0 10px">${esc(miss.map(id=>cat(id).n).join(", "))} — rejadagi summa bilan bir bosishda yoziladi.</p><button class="btn" id="fill">Rejadagidek kiritish</button></div>`:""}
   <div class="card"><h2>Erkin xarajatlar<small>${f(s.flexSpent)} / ${sh(s.flexPlan)}</small></h2>${planRows(s,flex)}</div>
   <div class="card"><h2>Majburiy va jamg'arma<small>sarflandi / reja</small></h2>${planRows(s,fixed)}</div>
-  <div class="card"><h2>Maqsadlar</h2>${goalsHTML(true)}</div>
+  <div class="card"><h2>Maqsadlar${S.goals.length?`<small>bosib pul qo'shing</small>`:""}</h2>${goalsHTML(true)}</div>
   <div class="card"><h2>Oxirgi yozuvlar<small>${s.tx.length} ta</small></h2>${recent.length?recent.map(txRow).join(""):`<div class="empty">Bu oyda hali yozuv yo'q.<br>Pastdagi <b>+</b> tugmasini bosing.</div>`}</div>`;
   $("more").onclick=()=>{rtab="month";go("rep")};
   $("qv").onclick=()=>smartSheet(true);
@@ -889,6 +921,7 @@ function drawSheet(){
     if(wasEdit){const i=S.tx.findIndex(t=>t.id===F.id);S.tx[i]={...F}}else S.tx.push({...F,id:Date.now()});
     cur=F.d.slice(0,7);save();closeSheet();render();
     const c=cat(F.cat),s=stats(cur),over=F.k!=="in"&&c.plan&&(s.by[c.id]||0)>c.plan;
+    if(!wasEdit&&F.k==="in"&&F.cat==="inc"&&S.goals.length){const gi=S.goals.find(g=>goalHave()[g.id].have<g.target)||S.goals[0];const amt=F.a;toast(`Qo'shildi: ${f(amt)} so'm. Maqsadga yo'naltirasizmi?`,()=>goalSheet(gi.id,"in",amt),"🎯 Maqsadga");return}
     toast(over?`⚠ ${c.n} rejadan ${f((s.by[c.id]||0)-c.plan)} so'm oshdi`:wasEdit?"O'zgartirildi":`Qo'shildi: ${F.cur==="USD"?"$"+fU(F.ua)+" ≈ ":""}${f(F.a)} so'm`)};
   const d=$("del");if(d)d.onclick=()=>{const i=S.tx.findIndex(t=>t.id===F.id),old=S.tx[i];S.tx.splice(i,1);save();closeSheet();render();toast("O'chirildi",()=>{S.tx.push(old);save();render()})};
   hint();
@@ -986,7 +1019,7 @@ function voiceCard(){
   const dl=$("gdel");if(dl)dl.onclick=()=>{try{localStorage.removeItem(GK)}catch(e){}toast("Kalit o'chirildi");voiceCard()};
 }
 async function secCard(){
-  const box=$("secbox");if(!box)return;const can=await bioOK();
+  if(!$("secbox"))return;const can=await bioOK();const box=$("secbox");if(!box)return;
   box.innerHTML=`<div class="card"><h2>Himoya<small>${SEC.pin?"Yoqilgan 🔒":"O'chirilgan"}</small></h2>
    <div class="sw"><div><b>PIN-kod</b><span class="lab">Ilova ochilganda 4 xonali kod so'raydi</span></div><button class="btn sm ${SEC.pin?"ghost":""}" id="pinb">${SEC.pin?"O'zgartirish":"Yoqish"}</button></div>
    ${SEC.pin?`<div class="sw"><div><b>Face ID / barmoq izi</b><span class="lab">${can?"Telefon himoyasi bilan tez ochish":"Bu brauzerda mavjud emas. GitHub manzilidan ochilganda ishlaydi"}</span></div>${can?`<button class="btn sm ${SEC.bio?"ghost":""}" id="biob">${SEC.bio?"O'chirish":"Yoqish"}</button>`:""}</div>
@@ -1420,7 +1453,7 @@ async function fetchRate(force){
 }
 /* ---------- TOAST / NAV ---------- */
 let tt,undoFn=null;
-function toast(msg,undo){$("tmsg").textContent=msg;undoFn=undo||null;$("tundo").style.display=undo?"":"none";$("toast").classList.add("on");clearTimeout(tt);tt=setTimeout(()=>$("toast").classList.remove("on"),4500)}
+function toast(msg,undo,label){$("tmsg").textContent=msg;undoFn=undo||null;$("tundo").textContent=label||"Qaytarish";$("tundo").style.display=undo?"":"none";$("toast").classList.add("on");clearTimeout(tt);tt=setTimeout(()=>$("toast").classList.remove("on"),label?9000:4500)}
 $("tundo").onclick=()=>{if(undoFn)undoFn();undoFn=null;$("toast").classList.remove("on")};
 let view="home";
 const views={home,hist,rep,set:sett,loan};
@@ -1431,7 +1464,8 @@ $("fab").onclick=()=>view==="loan"?loanForm(null):openSheet();
 $("gear").onclick=()=>go("set");
 $("prev").onclick=()=>{cur=shiftM(cur,-1);render()};
 $("next").onclick=()=>{cur=shiftM(cur,1);render()};
-document.addEventListener("click",e=>{const lo=e.target.closest("[data-loan]");if(lo){loanDetail(+lo.dataset.loan);return}const t=e.target.closest("[data-edit]");if(t){const x=S.tx.find(y=>String(y.id)===t.dataset.edit);if(x)openSheet(x)}});
+document.addEventListener("click",e=>{const ga=e.target.closest("[data-gadd],[data-gout]");if(ga){goalSheet(ga.dataset.gadd||ga.dataset.gout,ga.dataset.gout?"out":"in");return}
+  const lo=e.target.closest("[data-loan]");if(lo){loanDetail(+lo.dataset.loan);return}const t=e.target.closest("[data-edit]");if(t){const x=S.tx.find(y=>String(y.id)===t.dataset.edit);if(x)openSheet(x)}});
 let sx=null;document.querySelector("main").addEventListener("touchstart",e=>{sx=e.touches[0].clientX},{passive:true});
 document.querySelector("main").addEventListener("touchend",e=>{if(sx===null)return;const dx=e.changedTouches[0].clientX-sx;sx=null;if(Math.abs(dx)>90&&!e.target.closest("input,.fig,table")){cur=shiftM(cur,dx<0?1:-1);render()}},{passive:true});
 
