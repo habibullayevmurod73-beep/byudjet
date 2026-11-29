@@ -216,7 +216,7 @@ table.cmp td{font-family:var(--nf)}table.cmp td:first-child{font-family:Inter,sa
 </div>
 <script>
 {
-const APPV="5.7";
+const APPV="5.8";
 /* iPhone: ikki marta bosish va chimchilab kattalashtirishni o'chirish */
 ["gesturestart","gesturechange","gestureend"].forEach(ev=>document.addEventListener(ev,e=>e.preventDefault(),{passive:false}));
 document.addEventListener("touchmove",e=>{if(e.touches&&e.touches.length>1)e.preventDefault()},{passive:false});
@@ -610,7 +610,7 @@ async function fetchGold(force){
   return false;
 }
 /* ---------- LOANS ---------- */
-let overAll=false,lt="lent",lshow="open",lview="list",pq="",pfilter="debt";
+let lsel=null,overAll=false,lt="lent",lshow="open",lview="list",pq="",pfilter="debt";
 /* ---------- ODAMLAR: ismlarni aqlli birlashtirish ---------- */
 const CYR={а:"a",б:"b",в:"v",г:"g",д:"d",е:"e",ё:"yo",ж:"j",з:"z",и:"i",й:"y",к:"k",л:"l",м:"m",н:"n",о:"o",п:"p",р:"r",с:"s",т:"t",у:"u",ф:"f",х:"h",ц:"s",ч:"ch",ш:"sh",щ:"sh",ъ:"",ы:"i",ь:"",э:"e",ю:"yu",я:"ya",ў:"o",қ:"k",ғ:"g",ҳ:"h"};
 const nTok=w=>w.toLowerCase().replace(/[а-яёўқғҳ]/g,c=>CYR[c]??c).replace(/[ʻʼ’‘`´'"]/g,"").replace(/dj/g,"j").replace(/x/g,"h").replace(/q/g,"k").replace(/w/g,"v").replace(/[^a-z]/g,"").replace(/(.)\1+/g,"$1");
@@ -698,9 +698,10 @@ function loan(){
   ${over.length?`<div class="card"><h2>Muddati o'tganlar<small>${over.length} ta</small></h2>${over.slice(0,overAll?99:3).map(l=>`<div class="upc" data-loan="${l.id}" style="cursor:pointer"><span>${l.t==="lent"?"↙":"↗"} ${esc(l.who)} · ${fL(l,lRem(l))}</span>${dueBadge(l)}</div>`).join("")}${over.length>3?`<button class="btn ghost sm" id="overmore" style="width:100%;margin-top:8px">${overAll?"Yig'ish":"Yana "+(over.length-3)+" tasini ko'rsatish"}</button>`:""}</div>`:""}
   ${lview==="people"?peopleCard():`<div class="card">
    <div class="seg"><button data-lt="lent" class="${lt==="lent"?"on":""}">Men berganlar (${S.loans.filter(l=>l.t==="lent"&&lRem(l)).length})</button><button data-lt="bor" class="${lt==="bor"?"on":""}">Men olganlar (${S.loans.filter(l=>l.t==="bor"&&lRem(l)).length})</button></div>
-   <div class="chips" style="margin:0 0 6px"><button class="chip ${lshow==="open"?"on":""}" data-ls="open">Faol</button><button class="chip ${lshow==="closed"?"on":""}" data-ls="closed">Yopilgan</button></div>
+   <div class="chips" style="margin:0 0 6px"><button class="chip ${lshow==="open"?"on":""}" data-ls="open">Faol</button><button class="chip ${lshow==="closed"?"on":""}" data-ls="closed">Yopilgan</button>${lsel?"":`<button class="chip" id="lselon">☑ Tanlash</button>`}</div>
+   ${lsel?`<div class="selbar" style="position:static"><b>${lsel.size} ta tanlandi</b><span style="display:flex;gap:6px"><button class="btn ghost sm" id="lselall">Hammasi</button><button class="btn sm" id="lseldel" style="background:var(--red)" ${lsel.size?"":"disabled"}>O'chirish</button><button class="btn ghost sm" id="lselx">✕</button></span></div>`:""}
    ${lt==="bor"&&lshow==="open"&&nw.debt?`<div class="ln" id="maindebt"><div class="top"><div class="ic" style="background:#e11d48">B</div><div class="m"><b>Asosiy qarz</b><span>Har oy ${f(debtPlan())} · bosib tahrirlang</span></div><div class="r">${f(nw.debt)}</div><span class="chev">›</span></div><div class="trk"><i style="width:${pct(debtPaid(),S.debt)}%;background:var(--grn)"></i></div></div>`:""}
-   ${list.length?list.map(l=>`<div class="ln" data-loan="${l.id}"><div class="top"><div class="ic" style="background:${l.t==="lent"?"#0e9f6e":"#e11d48"}">${esc((l.who||"?")[0].toUpperCase())}</div><div class="m"><b>${esc(l.who)}</b><span>${dfmt(l.d)}${l.note?" · "+esc(l.note):""}</span></div><div><div class="r">${fL(l,lRem(l)||l.a)}</div><div style="text-align:right">${dueBadge(l)}</div></div></div>${lRem(l)?`<div class="trk"><i style="width:${pct(lPaid(l),l.a)}%;background:var(--grn)"></i></div><div class="s lab" style="display:flex;justify-content:space-between;margin-top:3px"><span>${fL(l,lPaid(l))} qaytgan</span><span>jami ${fL(l,l.a)}</span></div>`:""}</div>`).join(""):`<div class="empty">${lshow==="open"?(lt==="lent"?"Hozir hech kim sizdan qarzdor emas.":"Shaxsiy qarzlar yo'q."):"Yopilgan qarzlar yo'q."}</div>`}
+   ${list.length?list.map(l=>`<div class="ln" ${lsel?`data-lsel="${l.id}"`:`data-loan="${l.id}"`}><div class="top">${lsel?`<span class="ck ${lsel.has(l.id)?"on":""}">${lsel.has(l.id)?"✓":""}</span>`:""}<div class="ic" style="background:${l.t==="lent"?"#0e9f6e":"#e11d48"}">${esc((l.who||"?")[0].toUpperCase())}</div><div class="m"><b>${esc(l.who)}</b><span>${dfmt(l.d)}${l.note?" · "+esc(l.note):""}</span></div><div><div class="r">${fL(l,lRem(l)||l.a)}</div><div style="text-align:right">${dueBadge(l)}</div></div></div>${lRem(l)?`<div class="trk"><i style="width:${pct(lPaid(l),l.a)}%;background:var(--grn)"></i></div><div class="s lab" style="display:flex;justify-content:space-between;margin-top:3px"><span>${fL(l,lPaid(l))} qaytgan</span><span>jami ${fL(l,l.a)}</span></div>`:""}</div>`).join(""):`<div class="empty">${lshow==="open"?(lt==="lent"?"Hozir hech kim sizdan qarzdor emas.":"Shaxsiy qarzlar yo'q."):"Yopilgan qarzlar yo'q."}</div>`}
    <button class="btn" id="addl" style="margin-top:12px">+ Qarz yozish</button></div>`}
   <div class="card"><h2>Qarzlar tahlili</h2>
    <div class="row2"><span>Jami qarzga berilgan</span><b>${f(given)}</b></div>
@@ -715,6 +716,10 @@ function loan(){
   document.querySelectorAll("[data-lt]").forEach(b=>b.onclick=()=>{lt=b.dataset.lt;loan()});
   document.querySelectorAll("[data-ls]").forEach(b=>b.onclick=()=>{lshow=b.dataset.ls;loan()});
   const al=$("addl");if(al)al.onclick=()=>loanForm(null);
+  const lso=$("lselon");if(lso)lso.onclick=()=>{lsel=new Set();loan()};
+  if(lsel&&$("lselx")){$("lselx").onclick=()=>{lsel=null;loan()};$("lselall").onclick=()=>{const all=list.every(l=>lsel.has(l.id));list.forEach(l=>all?lsel.delete(l.id):lsel.add(l.id));loan()};
+    $("lseldel").onclick=()=>{const rm=S.loans.filter(l=>lsel.has(l.id));if(!rm.length)return;S.loans=S.loans.filter(l=>!lsel.has(l.id));lsel=null;save();render();toast(`${rm.length} ta qarz o'chirildi`,()=>{S.loans.push(...rm);save();render()})};
+    document.querySelectorAll("[data-lsel]").forEach(r=>r.onclick=()=>{const id=S.loans.find(l=>String(l.id)===r.dataset.lsel).id;lsel.has(id)?lsel.delete(id):lsel.add(id);loan()})}
   const om=$("overmore");if(om)om.onclick=()=>{overAll=!overAll;loan()};
   document.querySelectorAll("[data-lv]").forEach(b=>b.onclick=()=>{lview=b.dataset.lv;loan()});
   document.querySelectorAll("[data-pf]").forEach(b=>b.onclick=()=>{pfilter=b.dataset.pf;loan()});
@@ -970,6 +975,10 @@ function sett(){
    <label class="btn ghost" style="display:grid;place-items:center;margin-top:8px">📥 Qarzlarni Excel'dan qo'shish<input type="file" id="limp" accept=".xlsx,.xls,.csv,.json,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></label>
    <p class="lab" style="margin:6px 0 0">Ustunlar: Ism, Summa, Valyuta, Qoldi, Turi (given/taken), Muddat, To'landi, Izoh. Mavjud yozuvlar o'chmaydi, takrorlar qo'shilmaydi.</p>
    <button class="btn red" id="wipem" style="margin-top:10px">${ml(cur)} yozuvlarini o'chirish</button>
+   </div><div class="card"><h2>🗑 O'chirish markazi<small>2 marta bosing · qaytarsa bo'ladi</small></h2>
+   <div class="seg" style="margin-bottom:10px"><button data-dsc="m" class="${dscope==="m"?"on":""}">Faqat ${esc(ml(cur))}</button><button data-dsc="all" class="${dscope==="all"?"on":""}">Barcha oylar</button></div>
+   ${delGroups().map(g=>`<div class="upc"><span>${g.i} ${esc(g.n)} <span class="lab">· ${g.count()} ta</span></span><button class="btn red sm" data-delg="${g.k}" ${g.count()?"":"disabled"}>O'chirish</button></div>`).join("")}
+   <p class="lab" style="margin:8px 0 0">Bitta yozuvni tahrirlash yoki o'chirish uchun uni ro'yxatda bosing: Tarix, Qarzlar, Oltin, Maqsadlar.</p>
    <button class="btn red" id="wipe" style="margin-top:10px">Hammasini o'chirish</button></div>
   <button class="btn ghost" id="upd" style="margin-bottom:10px">Yangilanishni tekshirish</button>
   <p class="lab" style="text-align:center">Byudjet ${APPV} · ${S.tx.length} ta yozuv</p>`;
@@ -996,6 +1005,10 @@ function sett(){
     const b=new Blob(["\ufeff"+rows.map(r=>r.map(q).join(";")).join("\r\n")],{type:"text/csv;charset=utf-8"});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="byudjet-"+today()+".csv";document.body.appendChild(a);a.click();a.remove();toast("CSV fayl yuklandi — Excelda oching")};
   $("exp").onclick=()=>{const b=new Blob([JSON.stringify(S,null,1)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="byudjet-zaxira-"+today()+".json";document.body.appendChild(a);a.click();a.remove();toast("Zaxira fayl yuklandi")};
   $("imp").onchange=e=>{const fl=e.target.files[0];if(!fl)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!Array.isArray(d.tx)||!Array.isArray(d.cats))throw 0;if(!Array.isArray(d.goals))d.goals=[];if(!Array.isArray(d.loans))d.loans=[];const old=S;S=d;save();render();toast("Ma'lumotlar tiklandi",()=>{S=old;save();render()})}catch(err){toast("Fayl noto'g'ri")}};r.readAsText(fl)};
+  document.querySelectorAll("[data-dsc]").forEach(b=>b.onclick=()=>{dscope=b.dataset.dsc;sett()});
+  document.querySelectorAll("[data-delg]").forEach(b=>{let arm=false;b.onclick=()=>{const g=delGroups().find(x=>x.k===b.dataset.delg);const n=g.count();if(!n)return;
+    if(!arm){arm=true;b.textContent=`${n} ta o'chadi. Yana bosing`;setTimeout(()=>{arm=false;if(b.isConnected)b.textContent="O'chirish"},4000);return}
+    const snap=JSON.stringify(S);g.del();save();render();toast(`${g.n}: ${n} ta o'chirildi`,()=>{S=JSON.parse(snap);save();render()})}});
   let armM=false;$("wipem").onclick=()=>{const rm=S.tx.filter(t=>t.d.slice(0,7)===cur);if(!rm.length){toast(`${ml(cur)}da yozuv yo'q`);return}
     if(!armM){armM=true;$("wipem").textContent=`${rm.length} ta yozuv o'chadi. Yana bosing`;setTimeout(()=>{armM=false;const w=$("wipem");if(w)w.textContent=`${ml(cur)} yozuvlarini o'chirish`},4000);return}
     S.tx=S.tx.filter(t=>t.d.slice(0,7)!==cur);save();sett();toast(`${ml(cur)} tozalandi`,()=>{S.tx.push(...rm);save();sett()})};
@@ -1003,6 +1016,25 @@ function sett(){
     armed=false;const old=S;S=fresh();save();render();toast("Hammasi o'chirildi",()=>{S=old;save();render()})};
 }
 
+let dscope="m";
+function delGroups(){
+  const inM=d=>dscope==="all"||d.slice(0,7)===cur;
+  const txOf=pred=>S.tx.filter(t=>inM(t.d)&&pred(t));
+  const isExp=t=>t.k!=="in"&&cat(t.cat).t==="exp";
+  return[
+   {k:"exp",i:"−",n:"Chiqimlar (xarajatlar)",count:()=>txOf(isExp).length,del:()=>{S.tx=S.tx.filter(t=>!(inM(t.d)&&isExp(t)))}},
+   {k:"inc",i:"+",n:"Kirimlar",count:()=>txOf(t=>t.k==="in"&&!["save","goal"].includes(cat(t.cat).t)).length,del:()=>{S.tx=S.tx.filter(t=>!(inM(t.d)&&t.k==="in"&&!["save","goal"].includes(cat(t.cat).t)))}},
+   {k:"debtpay",i:"💳",n:"Asosiy qarz to'lovlari",count:()=>txOf(t=>cat(t.cat).t==="debt").length,del:()=>{S.tx=S.tx.filter(t=>!(inM(t.d)&&cat(t.cat).t==="debt"))}},
+   {k:"res",i:"🛟",n:"Zaxira yozuvlari",count:()=>txOf(t=>cat(t.cat).t==="save").length,del:()=>{S.tx=S.tx.filter(t=>!(inM(t.d)&&cat(t.cat).t==="save"))}},
+   {k:"goaltx",i:"🎯",n:"Maqsadga qo'yilgan pullar",count:()=>txOf(t=>t.cat==="goal").length,del:()=>{S.tx=S.tx.filter(t=>!(inM(t.d)&&t.cat==="goal"))}},
+   {k:"lent",i:"↙",n:"Berilgan qarzlar",count:()=>S.loans.filter(l=>l.t==="lent"&&inM(l.d)).length,del:()=>{S.loans=S.loans.filter(l=>!(l.t==="lent"&&inM(l.d)))}},
+   {k:"bor",i:"↗",n:"Olingan qarzlar",count:()=>S.loans.filter(l=>l.t==="bor"&&inM(l.d)).length,del:()=>{S.loans=S.loans.filter(l=>!(l.t==="bor"&&inM(l.d)))}},
+   {k:"gold",i:"🥇",n:"Oltin quymalar",count:()=>S.gold.filter(b=>inM(b.d)).length,del:()=>{S.gold=S.gold.filter(b=>!inM(b.d))}},
+   ...(dscope==="all"?[
+   {k:"goals",i:"🎯",n:"Maqsadlar (o'zi)",count:()=>S.goals.length,del:()=>{S.goals=[];S.tx=S.tx.filter(t=>t.cat!=="goal")}},
+   {k:"types",i:"🏷",n:"O'zim qo'shgan turlar",count:()=>S.cats.filter(c=>!DEF_CATS.some(d=>d.id===c.id)).length+(S.inCats||[]).length,del:()=>{S.cats=S.cats.filter(c=>DEF_CATS.some(d=>d.id===c.id));S.inCats=[]}}]:[])
+  ];
+}
 /* ---------- ADD / EDIT ---------- */
 let F=null;
 function lastCat(){const t=[...S.tx].reverse().find(x=>x.k!=="in"&&isFlex(cat(x.cat)));return t?t.cat:"food"}
