@@ -216,7 +216,7 @@ table.cmp td{font-family:var(--nf)}table.cmp td:first-child{font-family:Inter,sa
 </div>
 <script>
 {
-const APPV="5.6";
+const APPV="5.7";
 /* iPhone: ikki marta bosish va chimchilab kattalashtirishni o'chirish */
 ["gesturestart","gesturechange","gestureend"].forEach(ev=>document.addEventListener(ev,e=>e.preventDefault(),{passive:false}));
 document.addEventListener("touchmove",e=>{if(e.touches&&e.touches.length>1)e.preventDefault()},{passive:false});
@@ -270,7 +270,8 @@ const ml=m=>OY[+m.slice(5)-1]+" "+m.slice(0,4);
 const shiftM=(m,k)=>{let y=+m.slice(0,4),mo=+m.slice(5)-1+k;y+=Math.floor(mo/12);mo=((mo%12)+12)%12;return y+"-"+pad(mo+1)};
 const daysIn=m=>new Date(+m.slice(0,4),+m.slice(5),0).getDate();
 const elapsed=m=>m<NOWM?daysIn(m):m>NOWM?0:+today().slice(8);
-const cat=id=>S.cats.find(c=>c.id===id)||IN_CATS.find(c=>c.id===id)||(id==="goal"?GOALCAT:null)||{id,n:"O'chirilgan",c:"#94a3b8",t:"exp"};
+const inCats=()=>[...IN_CATS,...(S.inCats||[])];
+const cat=id=>S.cats.find(c=>c.id===id)||inCats().find(c=>c.id===id)||(id==="goal"?GOALCAT:null)||{id,n:"O'chirilgan",c:"#94a3b8",t:"exp"};
 const isFlex=c=>c.t==="exp"&&!FIXED.includes(c.id);
 const pct=(a,b)=>b?Math.round(a/b*100):0;
 
@@ -403,7 +404,7 @@ function txRow(t){const c=cat(t.cat);
   return`<div class="tx" data-edit="${t.id}"><div class="ic" style="background:${c.c}">${esc(c.n[0])}</div><div class="m"><b>${esc(c.n)}</b><span>${esc(t.note||"")}${t.note?" · ":""}${+t.d.slice(8)} ${OY[+t.d.slice(5,7)-1].toLowerCase()}</span></div><div class="a" style="color:${t.k==="in"?"var(--grn)":"inherit"};text-align:right">${t.k==="in"?"+":"−"}${t.cur==="USD"?"$"+fU(t.ua)+`<span style="display:block;font:500 11px Inter,sans-serif;color:var(--mut)">≈ ${f(t.a)}</span>`:f(t.a)}</div><span class="chev" aria-hidden="true">›</span></div>`}
 function planRows(s,list){
   return list.map(c=>{const a=s.by[c.id]||0,p=c.plan||0,ov=c.t==="exp"&&p&&a>p,rest=p-a;
-    return`<div class="pl"><div class="t"><span><i class="dot" style="background:${c.c}"></i>${esc(c.n)}</span><span class="${ov?"over":""}">${f(a)} / ${sh(p)}</span></div><div class="trk"><i style="width:${p?Math.min(100,a/p*100):0}%;background:${ov?"var(--red)":c.c}"></i></div>${p?`<div class="s"><span>${pct(a,p)}%</span><span class="${ov?"over":""}">${ov?"oshdi: "+f(-rest):rest<0?"ortiqcha: "+f(-rest)+" ✓":"qoldi: "+f(rest)}</span></div>`:""}</div>`}).join("");
+    return`<div class="pl"><div class="t"><span><i class="dot" style="background:${c.c}"></i>${esc(c.n)}</span><span class="${ov?"over":""}">${f(a)} / ${p?sh(p):"limitsiz"}</span></div><div class="trk"><i style="width:${p?Math.min(100,a/p*100):0}%;background:${ov?"var(--red)":c.c}"></i></div>${p?`<div class="s"><span>${pct(a,p)}%</span><span class="${ov?"over":""}">${ov?"oshdi: "+f(-rest):rest<0?"ortiqcha: "+f(-rest)+" ✓":"qoldi: "+f(rest)}</span></div>`:""}</div>`}).join("");
 }
 function goalHave(){
   const asg={};S.tx.filter(t=>t.goal).forEach(t=>{asg[t.goal]=(asg[t.goal]||0)+(t.k==="in"?-t.a:t.a)});
@@ -953,6 +954,10 @@ function sett(){
    <div class="row2" style="margin:10px 0"><span>Rejalar jami</span><b class="${S.cats.reduce((a,c)=>a+c.plan,0)>S.salary?"over":""}">${f(S.cats.reduce((a,c)=>a+c.plan,0))} / ${f(S.salary)}</b></div>
    <p class="lab" style="margin:0 0 10px">"Kun" — har oyning nechanchi sanasida to'lanishi (masalan kvartira 5). Belgilansa, ilova to'lovni eslatadi.</p>
    <button class="btn ghost" id="addc">+ Kategoriya qo'shish</button></div>
+  <div class="card"><h2>Kirim turlari</h2>
+   ${IN_CATS.map(c=>`<div class="upc"><span><i class="dot" style="background:${c.c}"></i>${esc(c.n)}</span><span class="lab">asosiy</span></div>`).join("")}
+   ${(S.inCats||[]).map((c,i)=>`<div class="cr" style="grid-template-columns:14px 1fr 40px"><i class="dot" style="background:${c.c};margin:0"></i><input data-icn="${i}" value="${esc(c.n)}" aria-label="Nomi"><button class="x" data-icd="${i}" aria-label="O'chirish">×</button></div>`).join("")}
+   <button class="btn ghost" id="addi" style="margin-top:8px">+ Kirim turi qo'shish</button></div>
   <div class="card"><h2>Maqsadlar<small>har biri alohida hisob</small></h2>
    ${S.goals.map((g,i)=>`<div class="cr" style="grid-template-columns:1fr 118px 40px"><input data-gn="${i}" value="${esc(g.n)}" aria-label="Maqsad nomi"><input class="n" inputmode="numeric" data-gt="${i}" value="${f(g.target)}" aria-label="Summa"><button class="x" data-gd="${i}" aria-label="O'chirish">×</button></div>`).join("")||`<p class="lab" style="margin:0 0 8px">Masalan: Mashina — 100 000 000, Uy uchun boshlang'ich to'lov — 150 000 000.</p>`}
    <button class="btn ghost" id="addg" style="margin-top:8px">+ Maqsad qo'shish</button></div>
@@ -980,6 +985,9 @@ function sett(){
   document.querySelectorAll("[data-gn]").forEach(el=>el.addEventListener("change",()=>{S.goals[+el.dataset.gn].n=el.value.trim()||"Maqsad";save()}));
   document.querySelectorAll("[data-gt]").forEach(el=>num(el,v=>S.goals[+el.dataset.gt].target=v));
   document.querySelectorAll("[data-gd]").forEach(el=>el.onclick=()=>{const i=+el.dataset.gd,g=S.goals[i];S.goals.splice(i,1);save();sett();toast("Maqsad o'chirildi",()=>{S.goals.splice(i,0,g);save();sett()})});
+  document.querySelectorAll("[data-icn]").forEach(el=>el.addEventListener("change",()=>{S.inCats[+el.dataset.icn].n=el.value.trim()||"Kirim";save()}));
+  document.querySelectorAll("[data-icd]").forEach(el=>el.onclick=()=>{const i=+el.dataset.icd,c=S.inCats[i];S.inCats.splice(i,1);save();sett();toast(`"${c.n}" o'chirildi`,()=>{S.inCats.splice(i,0,c);save();sett()})});
+  $("addi").onclick=()=>{S.inCats=S.inCats||[];S.inCats.push({id:"i"+Date.now(),n:"Yangi kirim turi",c:PAL[S.inCats.length%PAL.length]});save();sett()};
   $("addg").onclick=()=>{S.goals.push({id:Date.now(),n:"Yangi maqsad",target:10000000});save();sett()};
   $("upd").onclick=async()=>{toast("Yangilanmoqda...");try{const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)));const rs=await navigator.serviceWorker.getRegistrations();await Promise.all(rs.map(r=>r.update()))}catch(e){}location.replace(location.pathname+"?v="+Date.now())};
   $("limp").onchange=e=>{const fl=e.target.files[0];e.target.value="";if(fl)importLoansFile(fl)};
@@ -1013,7 +1021,7 @@ function hint(){
 }
 function drawSheet(){
   const sv=S.cats.filter(c=>c.t==="save").map(c=>({id:c.id,n:c.n+"dan olindi",c:c.c}));
-  const cats=F.k==="in"?[...IN_CATS,...sv]:S.cats;
+  const cats=F.k==="in"?[...inCats(),...sv]:S.cats.filter(c=>!c.hidden);
   if(!cats.some(c=>c.id===F.cat))F.cat=cats[0].id;
   $("pn").innerHTML=`<div class="grab"></div>
    ${F.id?"":`<div class="btns" style="margin-bottom:10px"><button class="btn ghost sm" style="width:100%" id="tov">🎤 Ovoz / matn</button><button class="btn ghost sm" style="width:100%" id="toc">📷 Chek</button></div>`}
@@ -1023,7 +1031,8 @@ function drawSheet(){
    ${F.cur==="USD"?`<div class="row2" style="justify-content:center;align-items:center;gap:8px"><span class="lab" id="usv">≈ ${f(F.a)} so'm</span><span class="lab">· kurs</span><input class="n" id="urt" inputmode="numeric" value="${f(F.rate||S.rate)}" style="width:110px;min-height:36px;padding:4px 8px" aria-label="Kurs"></div>`:""}
    <div class="qa">${(F.cur==="USD"?[1,10,50,100]:[10000,50000,100000,500000]).map(v=>`<button data-qa="${v}">+${F.cur==="USD"?"$"+v:sh(v)}</button>`).join("")}<button data-qa="0">Tozalash</button></div>
    <div class="hint" id="hint"></div>
-   <div class="chips">${cats.map(c=>`<button class="chip ${F.cat===c.id?"on":""}" data-c="${c.id}"><i class="dot" style="background:${c.c};margin:0"></i>${esc(c.n)}</button>`).join("")}</div>
+   <div class="chips">${cats.map(c=>`<button class="chip ${F.cat===c.id?"on":""}" data-c="${c.id}"><i class="dot" style="background:${c.c};margin:0"></i>${esc(c.n)}</button>`).join("")}<button class="chip" id="newcat" style="border-style:dashed;color:var(--co2)">+ Yangi tur</button></div>
+   <div id="ncbox"></div>
    <div class="g2"><input type="date" id="dt" value="${F.d}" aria-label="Sana"><input id="nt" placeholder="Izoh (ixtiyoriy)" value="${esc(F.note)}"></div>
    <button class="btn" id="sv">${F.id?"Saqlash":"Qo'shish"}</button>
    ${F.id?`<button class="btn red" id="del" style="margin-top:8px">O'chirish</button>`:""}
@@ -1038,6 +1047,17 @@ function drawSheet(){
   document.querySelectorAll("[data-k]").forEach(b=>b.onclick=()=>{F.k=b.dataset.k;drawSheet()});
   document.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>{F.cat=b.dataset.c;document.querySelectorAll("[data-c]").forEach(x=>x.classList.toggle("on",x===b));hint()});
   $("cl").onclick=closeSheet;
+  $("newcat").onclick=()=>{const isIn=F.k==="in";$("ncbox").innerHTML=`<div class="warnbox" style="border-color:var(--co2);background:var(--zone)"><b>${isIn?"Yangi kirim turi":"Yangi chiqim turi"}</b>
+     <input id="ncN" placeholder="${isIn?"Masalan: Freelance, Ijara daromadi":"Masalan: Taksi, Dori, Kiyim"}" style="margin:8px 0" autocomplete="off">
+     ${isIn?"":`<label class="f" style="padding:0 0 8px"><span class="lab">Oylik limit (ixtiyoriy)</span><input class="n" id="ncL" inputmode="numeric" placeholder="limitsiz"></label>`}
+     <div class="btns"><button class="btn" id="ncS">Qo'shish</button><button class="btn ghost" id="ncX">Bekor</button></div></div>`;
+    const nl=$("ncL");if(nl)nl.oninput=()=>{const v=parse(nl.value);nl.value=v?f(v):""};$("ncN").focus();
+    $("ncX").onclick=()=>{$("ncbox").innerHTML=""};
+    $("ncS").onclick=()=>{const n=$("ncN").value.trim();if(!n){$("ncN").focus();return}
+      const all=isIn?inCats():S.cats;const ex=all.find(c=>c.n.toLowerCase()===n.toLowerCase());if(ex){F.cat=ex.id;F.note=$("nt").value;drawSheet();toast(`"${ex.n}" allaqachon bor — tanlandi`);return}
+      const id=(isIn?"i":"c")+Date.now(),c={id,n,c:PAL[(S.cats.length+(S.inCats||[]).length)%PAL.length]};
+      if(isIn){S.inCats=S.inCats||[];S.inCats.push(c)}else{c.t="exp";c.plan=nl?parse(nl.value):0;const k=S.cats.findIndex(x=>x.t!=="exp");S.cats.splice(k<0?S.cats.length:k,0,c)}
+      save();F.cat=id;F.note=$("nt").value;drawSheet();toast(`"${n}" turi qo'shildi`)}};
   const tv=$("tov");if(tv){tv.onclick=()=>smartSheet(true);$("toc").onclick=()=>ocrSheet()}
   $("sv").onclick=()=>{if(F.cur==="USD"){F.rate=F.rate||S.rate;usd()}if(!F.a){a.focus();toast("Summani kiriting");return}
     if(F.k==="out"&&!F._ok){const c=cat(F.cat),m=F.d.slice(0,7),st=stats(m),prev=F.id?(S.tx.find(x=>x.id===F.id)||{a:0}).a:0;
@@ -1259,7 +1279,7 @@ function smartSheet(autoMic){
   const vm=vmode();if(autoMic&&vm==="groq")startG();else if(autoMic&&vm==="sr")startRec();else{const t=$("smt");if(t)t.focus()}
 }
 function drawSmart(){
-  const allCats=[...S.cats,...IN_CATS];
+  const allCats=[...S.cats,...inCats()];
   $("pn").innerHTML=`<div class="grab"></div>
   <h2 style="margin:0 0 4px;font-size:18px">Ovoz yoki matn bilan yozish</h2>
   <p class="lab" style="margin:0 0 12px">Ruscha gapiring, masalan: <i>"продукты 150 тысяч, свет 120 тысяч"</i>, <i>"вчера такси 25 тысяч"</i> yoki <i>"из кассы получил 2 миллиона"</i></p>
@@ -1269,7 +1289,7 @@ function drawSmart(){
    ${IOS?`<details class="lab" style="margin:0 0 10px"><summary style="cursor:pointer;color:var(--co2)">🎤 tugmasi klaviaturada yo'qmi?</summary><p style="margin:6px 0 0">iPhone: <b>Sozlamalar → Umumiy → Klaviatura → Diktovka</b>ni yoqing. Agar o'zbek tili diktovkada bo'lmasa, klaviaturani rus tiliga o'tkazib, ruscha gapiring: "магазин 150 тысяч" — ilova buni ham tushunadi.</p></details>`:""}
    ${SR&&srBroken?`<button class="btn ghost sm" id="srtry" style="width:100%;margin-bottom:10px">Ovozni tanishni qayta sinash</button>`:""}`}
   <textarea id="smt" rows="2" placeholder="Yozing yoki gapiring..." style="font:16px Inter,sans-serif;width:100%;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--bg);color:var(--ink);resize:vertical">${esc(SM.text)}</textarea>
-  <div id="smi" style="margin-top:10px">${SM.items.length?SM.items.map((it,i)=>`<div class="smrow"><select data-si="${i}" aria-label="Kategoriya">${(it.k==="in"?[...IN_CATS,...S.cats.filter(c=>c.t==="save")]:S.cats).map(c=>`<option value="${c.id}" ${c.id===it.cat?"selected":""}>${esc(c.n)}${it.k==="in"&&c.t==="save"?"dan olindi":""}</option>`).join("")}</select><input class="n" inputmode="decimal" data-sa="${i}" value="${it.cur==="USD"?"$"+it.ua:f(it.a)}" aria-label="Summa"><button class="x" data-sx="${i}" aria-label="O'chirish">×</button><span class="lab" style="grid-column:1/-1">${it.k==="in"?"Kirim":"Chiqim"}${it.cur==="USD"?` · ≈ ${f(it.a)} so'm`:""} · ${dfmt(it.d)}${it.note?" · "+esc(it.note):""}</span></div>`).join(""):SM.text?`<p class="lab">Summa topilmadi. Masalan: "non 15 ming".</p>`:""}</div>
+  <div id="smi" style="margin-top:10px">${SM.items.length?SM.items.map((it,i)=>`<div class="smrow"><select data-si="${i}" aria-label="Kategoriya">${(it.k==="in"?[...inCats(),...S.cats.filter(c=>c.t==="save")]:S.cats).map(c=>`<option value="${c.id}" ${c.id===it.cat?"selected":""}>${esc(c.n)}${it.k==="in"&&c.t==="save"?"dan olindi":""}</option>`).join("")}</select><input class="n" inputmode="decimal" data-sa="${i}" value="${it.cur==="USD"?"$"+it.ua:f(it.a)}" aria-label="Summa"><button class="x" data-sx="${i}" aria-label="O'chirish">×</button><span class="lab" style="grid-column:1/-1">${it.k==="in"?"Kirim":"Chiqim"}${it.cur==="USD"?` · ≈ ${f(it.a)} so'm`:""} · ${dfmt(it.d)}${it.note?" · "+esc(it.note):""}</span></div>`).join(""):SM.text?`<p class="lab">Summa topilmadi. Masalan: "non 15 ming".</p>`:""}</div>
   ${SM.items.length?`<div class="row2" style="margin:8px 0"><span>${SM.items.length} ta yozuv</span><b>${f(SM.items.reduce((a,x)=>a+x.a,0))} so'm</b></div><button class="btn" id="smsave">Hammasini qo'shish</button>`:""}
   <button class="btn ghost" id="smcl" style="margin-top:8px">Bekor qilish</button>`;
   const ta=$("smt");ta.oninput=()=>{SM.text=ta.value;SM.items=parseSmart(SM.text);drawItems()};
