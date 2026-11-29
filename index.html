@@ -210,7 +210,7 @@ table.cmp td{font-family:var(--nf)}table.cmp td:first-child{font-family:Inter,sa
 </div>
 <script>
 {
-const APPV="4.6";
+const APPV="4.7";
 /* iPhone: ikki marta bosish va chimchilab kattalashtirishni o'chirish */
 ["gesturestart","gesturechange","gestureend"].forEach(ev=>document.addEventListener(ev,e=>e.preventDefault(),{passive:false}));
 document.addEventListener("touchmove",e=>{if(e.touches&&e.touches.length>1)e.preventDefault()},{passive:false});
@@ -462,10 +462,10 @@ let lt="lent",lshow="open";
 function loan(){
   const nw=netWorth(),list=S.loans.filter(l=>l.t===lt&&(lshow==="open"?lRem(l)>0:!lRem(l))).sort((a,b)=>(lOver(b)-lOver(a))||((a.due||"9")>(b.due||"9")?1:-1));
   const lent=S.loans.filter(l=>l.t==="lent"),given=lent.reduce((a,l)=>a+l.a*lK(l),0),back=lent.reduce((a,l)=>a+Math.min(l.a,lPaid(l))*lK(l),0);
-  const closed=lent.filter(l=>!lRem(l)&&l.pays.length),avgDays=closed.length?Math.round(closed.reduce((a,l)=>a+dBetween(l.d,l.pays[l.pays.length-1].d),0)/closed.length):0;
+  const closed=lent.filter(l=>!lRem(l)&&l.pays.length&&l.src!=="import"),avgDays=closed.length?Math.round(closed.reduce((a,l)=>a+dBetween(l.d,l.pays[l.pays.length-1].d),0)/closed.length):0;
   const byWho={};lent.filter(l=>lRem(l)).forEach(l=>byWho[l.who]=(byWho[l.who]||0)+lRemU(l));const top=Object.entries(byWho).sort((a,b)=>b[1]-a[1])[0];
   const over=S.loans.filter(lOver);
-  const onTime=lent.filter(l=>l.due&&!lRem(l)&&l.pays.length);const ot=onTime.filter(l=>l.pays[l.pays.length-1].d<=l.due).length;
+  const onTime=lent.filter(l=>l.due&&!lRem(l)&&l.pays.length&&l.src!=="import");const ot=onTime.filter(l=>l.pays[l.pays.length-1].d<=l.due).length;
   $("v-loan").innerHTML=`
   <div class="card hero"><div class="lab">Sizga qaytishi kerak</div><div class="big">${f(nw.lent)}</div>
    <div class="lim"><div><div class="lab">Siz qaytarishingiz kerak</div><b style="font-size:17px">${f(nw.debt+nw.bor)}</b></div><div style="text-align:right"><div class="lab">shundan asosiy qarz</div><b style="font-size:17px">${f(nw.debt)}</b></div></div></div>
@@ -474,7 +474,7 @@ function loan(){
    <div class="seg"><button data-lt="lent" class="${lt==="lent"?"on":""}">Men berganlar (${S.loans.filter(l=>l.t==="lent"&&lRem(l)).length})</button><button data-lt="bor" class="${lt==="bor"?"on":""}">Men olganlar (${S.loans.filter(l=>l.t==="bor"&&lRem(l)).length})</button></div>
    <div class="chips" style="margin:0 0 6px"><button class="chip ${lshow==="open"?"on":""}" data-ls="open">Faol</button><button class="chip ${lshow==="closed"?"on":""}" data-ls="closed">Yopilgan</button></div>
    ${lt==="bor"&&lshow==="open"&&nw.debt?`<div class="ln" id="maindebt"><div class="top"><div class="ic" style="background:#e11d48">B</div><div class="m"><b>Asosiy qarz</b><span>Har oy ${f(debtPlan())} · bosib tahrirlang</span></div><div class="r">${f(nw.debt)}</div><span class="chev">›</span></div><div class="trk"><i style="width:${pct(debtPaid(),S.debt)}%;background:var(--grn)"></i></div></div>`:""}
-   ${list.length?list.map(l=>`<div class="ln" data-loan="${l.id}"><div class="top"><div class="ic" style="background:${l.t==="lent"?"#0e9f6e":"#e11d48"}">${esc((l.who||"?")[0].toUpperCase())}</div><div class="m"><b>${esc(l.who)}</b><span>${dfmt(l.d)}${l.note?" · "+esc(l.note):""}</span></div><div><div class="r">${f(lRem(l)||l.a)}</div><div style="text-align:right">${dueBadge(l)}</div></div></div>${lRem(l)?`<div class="trk"><i style="width:${pct(lPaid(l),l.a)}%;background:var(--grn)"></i></div><div class="s lab" style="display:flex;justify-content:space-between;margin-top:3px"><span>${fL(l,lPaid(l))} qaytgan</span><span>jami ${fL(l,l.a)}</span></div>`:""}</div>`).join(""):`<div class="empty">${lshow==="open"?(lt==="lent"?"Hozir hech kim sizdan qarzdor emas.":"Shaxsiy qarzlar yo'q."):"Yopilgan qarzlar yo'q."}</div>`}
+   ${list.length?list.map(l=>`<div class="ln" data-loan="${l.id}"><div class="top"><div class="ic" style="background:${l.t==="lent"?"#0e9f6e":"#e11d48"}">${esc((l.who||"?")[0].toUpperCase())}</div><div class="m"><b>${esc(l.who)}</b><span>${dfmt(l.d)}${l.note?" · "+esc(l.note):""}</span></div><div><div class="r">${fL(l,lRem(l)||l.a)}</div><div style="text-align:right">${dueBadge(l)}</div></div></div>${lRem(l)?`<div class="trk"><i style="width:${pct(lPaid(l),l.a)}%;background:var(--grn)"></i></div><div class="s lab" style="display:flex;justify-content:space-between;margin-top:3px"><span>${fL(l,lPaid(l))} qaytgan</span><span>jami ${fL(l,l.a)}</span></div>`:""}</div>`).join(""):`<div class="empty">${lshow==="open"?(lt==="lent"?"Hozir hech kim sizdan qarzdor emas.":"Shaxsiy qarzlar yo'q."):"Yopilgan qarzlar yo'q."}</div>`}
    <button class="btn" id="addl" style="margin-top:12px">+ Qarz yozish</button></div>
   <div class="card"><h2>Qarzlar tahlili</h2>
    <div class="row2"><span>Jami qarzga berilgan</span><b>${f(given)}</b></div>
@@ -728,6 +728,8 @@ function sett(){
    <p class="lab" style="margin:0 0 10px">Hamma yozuvlar faqat shu telefonda saqlanadi. Oyiga bir marta zaxira nusxa yuklab oling.</p>
    <button class="btn ghost" id="csv" style="margin-bottom:8px">Excelga eksport (CSV)</button>
    <div class="btns"><button class="btn" id="exp">Zaxira yuklab olish</button><label class="btn ghost" style="display:grid;place-items:center">Zaxiradan tiklash<input type="file" id="imp" accept=".json,application/json" hidden></label></div>
+   <label class="btn ghost" style="display:grid;place-items:center;margin-top:8px">📥 Qarzlarni Excel'dan qo'shish<input type="file" id="limp" accept=".xlsx,.xls,.csv,.json,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></label>
+   <p class="lab" style="margin:6px 0 0">Ustunlar: Ism, Summa, Valyuta, Qoldi, Turi (given/taken), Muddat, To'landi, Izoh. Mavjud yozuvlar o'chmaydi, takrorlar qo'shilmaydi.</p>
    <button class="btn red" id="wipem" style="margin-top:10px">${ml(cur)} yozuvlarini o'chirish</button>
    <button class="btn red" id="wipe" style="margin-top:10px">Hammasini o'chirish</button></div>
   <button class="btn ghost" id="upd" style="margin-bottom:10px">Yangilanishni tekshirish</button>
@@ -746,6 +748,7 @@ function sett(){
   document.querySelectorAll("[data-gd]").forEach(el=>el.onclick=()=>{const i=+el.dataset.gd,g=S.goals[i];S.goals.splice(i,1);save();sett();toast("Maqsad o'chirildi",()=>{S.goals.splice(i,0,g);save();sett()})});
   $("addg").onclick=()=>{S.goals.push({id:Date.now(),n:"Yangi maqsad",target:10000000});save();sett()};
   $("upd").onclick=async()=>{toast("Yangilanmoqda...");try{const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)));const rs=await navigator.serviceWorker.getRegistrations();await Promise.all(rs.map(r=>r.update()))}catch(e){}location.replace(location.pathname+"?v="+Date.now())};
+  $("limp").onchange=e=>{const fl=e.target.files[0];e.target.value="";if(fl)importLoansFile(fl)};
   $("csv").onclick=()=>{const q=v=>`"${String(v??"").replace(/"/g,'""')}"`;
     const rows=[["Sana","Turi","Kategoriya","Summa (so'm)","Dollar","Kurs","Izoh"],...[...S.tx].sort((a,b)=>a.d.localeCompare(b.d)).map(t=>[t.d,t.k==="in"?"Kirim":"Chiqim",cat(t.cat).n,t.a,t.cur==="USD"?t.ua:"",t.cur==="USD"?t.rate:"",t.note||""]),[],["QARZLAR"],["Sana","Turi","Kim","Valyuta","Summa","Qaytgan","Qolgan","Muddat","Izoh"],...S.loans.map(l=>[l.d,l.t==="lent"?"Berilgan":"Olingan",l.who,l.cur==="USD"?"USD":"so'm",l.a,lPaid(l),lRem(l),l.due||"",l.note||""])];
     const b=new Blob(["\ufeff"+rows.map(r=>r.map(q).join(";")).join("\r\n")],{type:"text/csv;charset=utf-8"});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="byudjet-"+today()+".csv";document.body.appendChild(a);a.click();a.remove();toast("CSV fayl yuklandi — Excelda oching")};
@@ -1282,6 +1285,54 @@ function repYear(){
   document.querySelectorAll("[data-gm]").forEach(b=>b.onclick=()=>{cur=b.dataset.gm;rtab="month";render();scrollTo(0,0)});
 }
 
+/* ---------- QARZLARNI FAYLDAN IMPORT ---------- */
+function loadXLSX(){if(window.XLSX)return Promise.resolve();return new Promise((res,rej)=>{const sc=document.createElement("script");sc.src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js";sc.onload=res;sc.onerror=()=>rej(new Error("net"));document.head.appendChild(sc)})}
+function rowsToLoans(rows){
+  const key=k=>String(k||"").toLowerCase().replace(/[ʻʼ’‘`']/g,"").replace(/\s+/g,"");
+  const pick=(o,names)=>{for(const [k,v] of Object.entries(o)){if(names.includes(key(k)))return v}return undefined};
+  const num=v=>typeof v==="number"?v:parseFloat(String(v??"").replace(/\s/g,"").replace(",","."))||0;
+  const toD=v=>{if(!v)return"";if(v instanceof Date)return v.getFullYear()+"-"+pad(v.getMonth()+1)+"-"+pad(v.getDate());const t=String(v).trim();let m=t.match(/^(\d{4})-(\d{2})-(\d{2})/);if(m)return`${m[1]}-${m[2]}-${m[3]}`;m=t.match(/^(\d{1,2})[.\/](\d{1,2})[.\/](\d{4})/);if(m)return`${m[3]}-${pad(m[2])}-${pad(m[1])}`;if(typeof v==="number"&&v>30000){const d=new Date(Math.round((v-25569)*864e5));return d.toISOString().slice(0,10)}return""};
+  const out=[];
+  rows.forEach((r,i)=>{
+    const who=String(pick(r,["ism","name","kim"])??"").trim();const a=num(pick(r,["summa","sum","amount"]));if(!who||!a)return;
+    const usd=/usd|\$|dollar|доллар/i.test(String(pick(r,["valyuta","currency","pul"])??""));
+    const lv=pick(r,["qoldi","qolgan","left","remaining"]);const left=lv===undefined||lv===null||lv===""?a:num(lv);
+    const paidFlag=/^(ha|yes|true|1|tolandi)$/i.test(String(pick(r,["tolandi","paid","qaytdi"])??"").trim());
+    const tp=String(pick(r,["turi","type"])??"").toLowerCase();
+    const t=/taken|olingan|oldim|bor|men oldim/.test(tp)?"bor":"lent";
+    const due=toD(pick(r,["muddat","due","sana","date"]));
+    const note=String(pick(r,["izoh","note","comment","kommentariya"])??"").trim();
+    const phone=String(pick(r,["telefon","phone"])??"").trim();
+    const d=today(),paid=paidFlag?a:Math.max(0,a-left);
+    out.push({id:Date.now()+i,t,who,a:usd?Math.round(a*100)/100:Math.round(a),...(usd?{cur:"USD"}:{}),d,due,note:[note,phone].filter(Boolean).join(" · "),pays:paid>0?[{d,a:usd?Math.round(paid*100)/100:Math.round(paid)}]:[],bud:false,closed:false,src:"import"});
+  });
+  return out;
+}
+async function importLoansFile(fl){
+  toast("Fayl o'qilmoqda...");
+  try{
+    let rows=[];
+    if(/\.json$/i.test(fl.name)||fl.type.includes("json")){const j=JSON.parse(await fl.text());rows=Array.isArray(j)?j:(j.byudjetLoans||j.qarzlar||[])}
+    else{await loadXLSX();const wb=XLSX.read(await fl.arrayBuffer(),{type:"array",cellDates:true});
+      const sn=wb.SheetNames.find(n=>/qarz|loan|debt/i.test(n))||wb.SheetNames[0];rows=XLSX.utils.sheet_to_json(wb.Sheets[sn],{defval:""})}
+    const all=rowsToLoans(rows);const sig=l=>[l.who,l.a,l.cur||"",l.note,l.due,l.t].join("|");const have=new Set(S.loans.map(sig));
+    const add=all.filter(l=>!have.has(sig(l)));
+    if(!all.length){toast("Faylda qarz topilmadi. Ustun nomlarini tekshiring");return}
+    const open=add.filter(l=>lRem(l)>0),lentU=open.filter(l=>l.t==="lent").reduce((a,l)=>a+lRemU(l),0),borU=open.filter(l=>l.t==="bor").reduce((a,l)=>a+lRemU(l),0);
+    $("pn").innerHTML=`<div class="grab"></div><h2 style="margin:0 0 6px;font-size:18px">Qarzlarni qo'shish</h2>
+     <p class="lab" style="margin:0 0 10px">${esc(fl.name)} · ${all.length} ta qator${all.length-add.length?` · ${all.length-add.length} tasi allaqachon bor`:""}</p>
+     <div class="row2"><span>Qo'shiladi</span><b>${add.length} ta</b></div>
+     <div class="row2"><span>Shundan faol (qaytmagan)</span><b>${open.length} ta</b></div>
+     <div class="row2"><span>Yopilgan (to'liq qaytgan)</span><b>${add.length-open.length} ta</b></div>
+     <div class="row2"><span>Sizga qaytishi kerak</span><b class="ok">${f(lentU)} so'm</b></div>
+     <div class="row2"><span>Siz qaytarishingiz kerak</span><b class="up">${f(borU)} so'm</b></div>
+     <div style="max-height:240px;overflow:auto;margin:10px 0;border-top:1px solid var(--line)">${add.map(l=>`<div class="upc"><span>${l.t==="lent"?"↙":"↗"} ${esc(l.who)}${l.note?`<span class="lab" style="display:block">${esc(l.note.slice(0,60))}</span>`:""}</span><span style="text-align:right"><b class="num">${fL(l,lRem(l)||l.a)}</b>${lRem(l)?"":`<span class="badge b-grn" style="display:block;margin-top:2px">Qaytgan</span>`}</span></div>`).join("")}</div>
+     <p class="lab" style="margin:0 0 10px">Berilgan sana noma'lum bo'lgani uchun bugungi sana qo'yiladi, "Muddat" qaytarish muddati sifatida olinadi. Eski qarzlar oylik byudjetga ta'sir qilmaydi. Keyin har birini tahrirlashingiz mumkin.</p>
+     <button class="btn" id="impgo" ${add.length?"":"disabled"}>${add.length} ta qarzni qo'shish</button><button class="btn ghost" id="impcl" style="margin-top:8px">Bekor qilish</button>`;
+    $("sheet").classList.add("on");$("impcl").onclick=closeSheet;
+    $("impgo").onclick=()=>{S.loans.push(...add);save();closeSheet();lt="lent";lshow="open";go("loan");toast(`${add.length} ta qarz qo'shildi`,()=>{const ids=new Set(add.map(l=>l.id));S.loans=S.loans.filter(l=>!ids.has(l.id));save();render()})};
+  }catch(e){toast(e&&e.message==="net"?"Excel o'qish uchun internet kerak":"Faylni o'qib bo'lmadi")}
+}
 async function fetchRate(force){
   if(!force&&S.rateAt===today())return false;
   const tryJ=async(u,pick,src)=>{try{const r=await fetch(u,{cache:"no-store"});if(!r.ok)return 0;const v=pick(await r.json());if(v>1000&&v<100000){S.rate=Math.round(v);S.rateAt=today();S.rateSrc=src;save();return 1}}catch(e){}return 0};
