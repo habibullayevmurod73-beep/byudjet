@@ -210,7 +210,7 @@ table.cmp td{font-family:var(--nf)}table.cmp td:first-child{font-family:Inter,sa
 </div>
 <script>
 {
-const APPV="5.1";
+const APPV="5.2";
 /* iPhone: ikki marta bosish va chimchilab kattalashtirishni o'chirish */
 ["gesturestart","gesturechange","gestureend"].forEach(ev=>document.addEventListener(ev,e=>e.preventDefault(),{passive:false}));
 document.addEventListener("touchmove",e=>{if(e.touches&&e.touches.length>1)e.preventDefault()},{passive:false});
@@ -458,11 +458,11 @@ function home(){
   ${miss.length&&cur<=NOWM?`<div class="card"><h2>Majburiy to'lovlar<small>${miss.length} ta yozilmagan</small></h2><p class="lab" style="margin:0 0 10px">${esc(miss.map(id=>cat(id).n).join(", "))} — rejadagi summa bilan bir bosishda yoziladi.</p><button class="btn" id="fill">Rejadagidek kiritish</button></div>`:""}
   <div class="card"><h2>Erkin xarajatlar<small>${f(s.flexSpent)} / ${sh(s.flexPlan)}</small></h2>${planRows(s,flex)}</div>
   <div class="card"><h2>Majburiy va jamg'arma<small>sarflandi / reja</small></h2>${planRows(s,fixed)}</div>
-  ${(()=>{const G=goldSum();return`<div class="card" id="goldcard" style="cursor:pointer"><h2>🥇 Oltin<small>${G.n?`${fU(G.g)} g · ${G.n} ta quyma`:"bosib qo'shing"}</small></h2>${G.n?`<div class="row2"><span>Hozirgi qiymati</span><b>${f(G.val)}</b></div><div class="row2"><span>Olingan narxi</span><b>${f(G.cost)}</b></div><div class="row2"><span>Foyda / zarar</span><b class="${G.pl>=0?"ok":"up"}">${G.pl>=0?"+":""}${f(G.pl)} (${G.cost?(G.pl/G.cost*100).toFixed(1).replace(".",","):0}%)</b></div>`:`<p class="lab" style="margin:0">Oltin quymalaringizni yozing: ilova Markaziy bank narxida qiymatini va foydangizni hisoblaydi.</p>`}</div>`})()}
+  ${(()=>{const G=goldSum();return`<div class="card" id="goldcard" style="cursor:pointer"><h2>🥇 Oltin<button class="btn sm" id="goldadd" style="background:#ca8a04">+ Quyma</button></h2><div class="lab" style="margin:-6px 0 8px"><small>${G.n?`${fU(G.g)} g · ${G.n} ta quyma · batafsil uchun bosing`:"Hali quyma yo'q"}</small></div>${G.n?`<div class="row2"><span>Hozirgi qiymati</span><b>${f(G.val)}</b></div><div class="row2"><span>Olingan narxi</span><b>${f(G.cost)}</b></div><div class="row2"><span>Foyda / zarar</span><b class="${G.pl>=0?"ok":"up"}">${G.pl>=0?"+":""}${f(G.pl)} (${G.cost?(G.pl/G.cost*100).toFixed(1).replace(".",","):0}%)</b></div>`:`<p class="lab" style="margin:0">Oltin quymalaringizni yozing: ilova Markaziy bank narxida qiymatini va foydangizni hisoblaydi.</p>`}</div>`})()}
   <div class="card"><h2>Maqsadlar${S.goals.length?`<small>bosib pul qo'shing</small>`:""}</h2>${goalsHTML(true)}</div>
   <div class="card"><h2>Oxirgi yozuvlar<small>${s.tx.length} ta</small></h2>${recent.length?recent.map(txRow).join(""):`<div class="empty">Bu oyda hali yozuv yo'q.<br>Pastdagi <b>+</b> tugmasini bosing.</div>`}</div>`;
   $("more").onclick=()=>{rtab="month";go("rep")};
-  $("qv").onclick=()=>smartSheet(true);$("goldcard").onclick=()=>goldSheet();
+  $("qv").onclick=()=>smartSheet(true);$("goldcard").onclick=()=>goldSheet();$("goldadd").onclick=e=>{e.stopPropagation();goldForm(null)};
   const st=$("saltop");if(st)st.onclick=()=>salSheet();$("qo").onclick=()=>ocrSheet();$("qr").onclick=()=>{rtab="report";go("rep")};
   const sr=$("seerep");if(sr)sr.onclick=()=>{cur=sr.dataset.m;rtab="report";go("rep")};
   const fb=$("fill");if(fb)fb.onclick=()=>{
@@ -505,8 +505,8 @@ let goldShowSold=false;
 function goldSheet(){
   const G=goldSum(),P=S.goldPx;const list=S.gold.filter(b=>goldShowSold?b.sold:!b.sold).sort((a,b)=>b.d.localeCompare(a.d));
   const per=G.g?G.cost/G.g:0,nowPer=gPx("sell",10)/10;
-  $("pn").innerHTML=`<div class="grab"></div><h2 style="margin:0 0 2px;font-size:20px">🥇 Oltin quymalar</h2>
-   <div class="lab">${G.n} ta quyma · jami ${fU(G.g)} gramm</div>
+  $("pn").innerHTML=`<div class="grab"></div><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div><h2 style="margin:0 0 2px;font-size:20px">🥇 Oltin quymalar</h2>
+   <div class="lab">${G.n} ta quyma · jami ${fU(G.g)} gramm</div></div><button class="btn sm" id="gAdd" style="background:#ca8a04;flex:none">+ Quyma qo'shish</button></div>
    <div class="lab" style="margin-top:12px">Hozirgi qiymati (Markaziy bankning sotish narxida)</div>
    <div class="big">${f(G.val)}</div>
    <div class="row2"><span>Olingan narxi jami</span><b>${f(G.cost)}</b></div>
@@ -516,12 +516,12 @@ function goldSheet(){
    ${G.sold?`<div class="row2"><span>Sotilganlardan foyda</span><b class="${G.real>=0?"ok":"up"}">${G.real>=0?"+":""}${f(G.real)}</b></div>`:""}
    <div class="chips" style="margin:12px 0 4px"><button class="chip ${!goldShowSold?"on":""}" data-gss="0">Mavjud (${G.n})</button><button class="chip ${goldShowSold?"on":""}" data-gss="1">Sotilgan (${G.sold})</button></div>
    ${list.length?list.map(b=>{const c=gCost(b),v=b.sold?b.sold.a:gVal(b),pl=v-c;return`<div class="ln" data-gold="${b.id}"><div class="top"><div class="ic" style="background:#ca8a04">${b.g}g</div><div class="m"><b>${fU(b.g)} gramm${b.note?" · "+esc(b.note):""}</b><span>${dfmt(b.d)} · ${b.cur==="USD"?"$"+fU(b.price):f(b.price)+" so'm"} · 1g ≈ ${f(c/b.g)}</span></div><div style="text-align:right"><div class="r">${f(v)}</div><span class="badge ${pl>=0?"b-grn":"b-red"}">${pl>=0?"+":""}${c?(pl/c*100).toFixed(1).replace(".",","):0}%</span></div><span class="chev">›</span></div></div>`}).join(""):`<div class="empty">${goldShowSold?"Sotilgan quyma yo'q.":"Hali quyma qo'shilmagan."}</div>`}
-   <button class="btn" id="gAdd" style="margin-top:12px;background:#ca8a04">+ Quyma qo'shish</button>
    <h2 style="font-size:15px;margin:18px 0 4px">Markaziy bank narxlari<small class="lab" style="font-weight:400"> · ${esc(P.at?dfmt(P.at):"")}${P.src?" · "+esc(P.src):""}</small></h2>
    <table class="cmp"><tr><th>Og'irligi</th><th>Bank sotadi</th><th>Bank oladi</th></tr>${GW.map(w=>`<tr><td>${w} g</td><td>${sh(P.sell[w]||0)}</td><td>${sh(P.buy[w]||0)}</td></tr>`).join("")}</table>
    <div class="btns" style="margin-top:10px"><button class="btn ghost" id="gUpd">Narxni yangilash</button><button class="btn ghost" id="gMan">Qo'lda kiritish</button></div>
    <p class="lab" style="margin:8px 0 0">Qiymat va foyda Markaziy bankning <b>sotish</b> narxida hisoblanadi. Bankka qaytarib sotsangiz, qo'lingizga "bank qaytarib oladigan narx" tegadi. Narxlar: <a href="https://cbu.uz/uz/banknotes-coins/gold-bars/prices/" target="_blank" rel="noopener" style="color:var(--co2)">cbu.uz</a></p>
    <button class="btn ghost" id="gCl" style="margin-top:10px">Yopish</button>`;
+  $("pn").scrollTop=0;
   document.querySelectorAll("[data-gss]").forEach(b=>b.onclick=()=>{goldShowSold=b.dataset.gss==="1";goldSheet()});
   document.querySelectorAll("[data-gold]").forEach(b=>b.onclick=()=>goldForm(S.gold.find(x=>String(x.id)===b.dataset.gold)));
   $("gAdd").onclick=()=>goldForm(null);$("gCl").onclick=closeSheet;$("gMan").onclick=goldPriceForm;
@@ -559,7 +559,7 @@ function goldForm(b){
    const us=$("gUnsell");if(us)us.onclick=()=>{delete b.sold;save();render();goldSheet()};
    let arm=false;const gx=$("gX");if(gx)gx.onclick=()=>{if(!arm){arm=true;gx.textContent="Yana bosing";return}const i=S.gold.findIndex(x=>x.id===b.id);S.gold.splice(i,1);save();render();goldSheet();toast("O'chirildi",()=>{S.gold.splice(i,0,b);save();render();goldSheet()})};
   };
-  draw();$("sheet").classList.add("on");
+  draw();$("pn").scrollTop=0;$("sheet").classList.add("on");
 }
 function goldPriceForm(){
   const P=S.goldPx;
