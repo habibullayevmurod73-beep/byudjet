@@ -178,7 +178,13 @@ table.cmp td{font-family:var(--nf)}table.cmp td:first-child{font-family:Inter,sa
 .pot{border:1px solid var(--line);background:var(--card);border-radius:16px;padding:10px;text-align:left;cursor:pointer;box-shadow:var(--sh);color:var(--ink);display:flex;flex-direction:column;gap:2px;min-height:76px}
 .pot span{font:600 12.5px Inter,sans-serif;color:var(--mut)}.pot b{font:700 16px var(--nf);white-space:nowrap}.pot i{font:400 11.5px Inter,sans-serif;font-style:normal;color:var(--mut)}
 table.rt td,table.rt th{padding:7px 6px;font-size:13px}table.rt tr.tf td{font-weight:700;border-top:2px solid var(--line)}table.rt tr.ov td{background:color-mix(in srgb,var(--red) 7%,transparent)}
-@media(max-width:380px){.mgrid{grid-template-columns:repeat(4,1fr)}.mon span{min-width:92px;font-size:14px}.hg{grid-template-columns:1fr 104px}.gauge{grid-template-columns:1fr}.cr{grid-template-columns:12px 1fr 88px 46px 40px}}
+.prow{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}.prow>span:last-child{text-align:right}.prow b{font-family:var(--nf);display:block}
+.ah{font:600 14px Inter,sans-serif;margin:16px 0 6px;color:var(--ink)}
+.ahl{font-size:15px;line-height:1.5;margin:0 0 12px;padding:10px 12px;background:var(--zone);border-radius:12px}
+.akp{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.akp div{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:8px 10px}.akp b{display:block;font:700 15px var(--nf);white-space:nowrap}.akp span:last-child{font-size:12px}
+.sbar{display:flex;height:22px;border-radius:8px;overflow:hidden;margin:4px 0 6px;background:var(--zone)}.sbar i{display:block;height:100%}
+.wk{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;align-items:end;height:120px}.wk div{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:2px}.wk b{width:70%;border-radius:4px 4px 0 0;display:block}.wk span{font:600 11px Inter;color:var(--mut)}.wk i{font:500 9.5px var(--nf);font-style:normal;color:var(--mut);white-space:nowrap}
+@media(max-width:380px){.akp{grid-template-columns:1fr 1fr}.mgrid{grid-template-columns:repeat(4,1fr)}.mon span{min-width:92px;font-size:14px}.hg{grid-template-columns:1fr 104px}.gauge{grid-template-columns:1fr}.cr{grid-template-columns:12px 1fr 88px 46px 40px}}
 </style>
 </head>
 <body>
@@ -217,7 +223,7 @@ table.rt td,table.rt th{padding:7px 6px;font-size:13px}table.rt tr.tf td{font-we
 </div>
 <script>
 {
-const APPV="6.1";
+const APPV="6.2";
 /* iPhone: ikki marta bosish va chimchilab kattalashtirishni o'chirish */
 ["gesturestart","gesturechange","gestureend"].forEach(ev=>document.addEventListener(ev,e=>e.preventDefault(),{passive:false}));
 document.addEventListener("touchmove",e=>{if(e.touches&&e.touches.length>1)e.preventDefault()},{passive:false});
@@ -1506,6 +1512,97 @@ function monthReport(m){
   return{s,p,sc,good,fix,top,head,done,next,days};
 }
 let rtab="month";
+/* ---------- ANALITIKA ---------- */
+function monthsOf(scope,ref){if(scope==="m")return[ref];if(scope==="y"){const y=ref.slice(0,4);const last=y<NOWM.slice(0,4)?12:y>NOWM.slice(0,4)?0:+NOWM.slice(5);return Array.from({length:last},(_,i)=>y+"-"+pad(i+1))}return allMonths().filter(m=>m<=NOWM)}
+const FIXEDX=["rent","kassa","elec","water","trash","phone"];
+function agg(ms){
+  const A={ms,n:ms.length,inc:0,spent:0,debt:0,sav:0,gput:0,by:{},exps:[],fixed:0,flex:0,days:0};
+  ms.forEach(m=>{const s=stats(m);A.spent+=s.spent;A.debt+=s.debt;A.sav+=s.sav;A.gput+=s.gput;
+    s.tx.forEach(t=>{const c=cat(t.cat);if(t.k==="in"&&!["save","goal"].includes(c.t))A.inc+=t.a;if(t.k!=="in"&&c.t==="exp"){A.exps.push(t);A.by[t.cat]=(A.by[t.cat]||0)+t.a;if(FIXEDX.includes(t.cat))A.fixed+=t.a;else A.flex+=t.a}});
+    if(s.tx.length)A.days+=m===NOWM?+today().slice(8):m<NOWM?daysIn(m):0});
+  A.saved=A.sav+A.gput;A.out=A.spent+A.debt+A.saved;A.sr=A.inc?A.saved/A.inc:0;A.er=A.inc?A.spent/A.inc:0;
+  A.daily=A.days?A.flex/A.days:0;A.cnt=A.exps.length;A.avg=A.cnt?A.spent/A.cnt:0;A.big=A.exps.slice().sort((a,b)=>b.a-a.a)[0];
+  const wd=Array(7).fill(0),wn=Array(7).fill(0);A.exps.filter(t=>!FIXEDX.includes(t.cat)).forEach(t=>{wd[(new Date(t.d).getDay()+6)%7]+=t.a});
+  const seen=new Set();ms.filter(m=>stats(m).tx.length).forEach(m=>{const n=m===NOWM?+today().slice(8):m<NOWM?daysIn(m):0;for(let d=1;d<=n;d++){const k=(new Date(m+"-"+pad(d)).getDay()+6)%7;wn[k]++}});
+  A.wd=wd.map((v,i)=>wn[i]?v/wn[i]:0);return A;
+}
+const chg=(a,b)=>b?Math.round((a-b)/Math.abs(b)*100):null;
+function chgB(a,b,goodDown){const c=chg(a,b);if(c===null)return`<span class="lab">—</span>`;const up=c>0,good=goodDown?!up:up;return`<span class="${c===0?"lab":good?"dn":"up"}">${c>0?"▲":c<0?"▼":"="} ${Math.abs(c)}%</span>`}
+function anaData(){
+  const ms=monthsOf(rscope,cur);const A=agg(ms);
+  const pms=rscope==="m"?[shiftM(cur,-1)]:rscope==="y"?monthsOf("y",String(+cur.slice(0,4)-1)+"-12"):null;
+  const P=pms?agg(pms.filter(m=>stats(m).tx.length||true)):null;const hasP=P&&(P.inc||P.spent);
+  const base3=[1,2,3].map(k=>shiftM(rscope==="m"?cur:ms[ms.length-1]||cur,-k)).filter(m=>stats(m).tx.length);
+  const B=base3.length?agg(base3):null;
+  return{A,P:hasP?P:null,B,ms};
+}
+function analyticsHTML(){
+  const {A,P,B,ms}=anaData();if(!A.n||(!A.inc&&!A.spent&&!A.debt))return`<div class="card" id="s-an"><h2>📊 Analitika</h2><p class="lab">Bu davr uchun yozuvlar yo'q.</p></div>`;
+  const pl=rscope==="m"?ml(shiftM(cur,-1)):rscope==="y"?(+cur.slice(0,4)-1)+" yil":"";
+  const expCats=S.cats.filter(c=>c.t==="exp");
+  // KPI comparison
+  const kpis=[["Kirim",A.inc,P&&P.inc,false],["Xarajat",A.spent,P&&P.spent,true],["Qarzga to'lov",A.debt,P&&P.debt,false],["Jamg'arildi",A.saved,P&&P.saved,false],["Kunlik erkin sarf",A.daily,P&&P.daily,true],["Xaridlar soni",A.cnt,P&&P.cnt,true]];
+  // structure
+  const st=[["Majburiy",A.fixed,"#1240e0"],["Erkin",A.flex,"#f97316"],["Qarz",A.debt,"#e11d48"],["Jamg'arma",A.saved,"#0e9f6e"]];const stT=Math.max(A.inc,st.reduce((a,x)=>a+x[1],0))||1;const rest=Math.max(0,A.inc-st.reduce((a,x)=>a+x[1],0));
+  // categories
+  const cats=Object.entries(A.by).sort((a,b)=>b[1]-a[1]);let acc=0;const pareto=[];for(const [k,v] of cats){if(acc/A.spent>=.8)break;acc+=v;pareto.push(cat(k).n)}
+  // anomalies vs 3-month average
+  const anom=B?expCats.map(c=>{const now=(A.by[c.id]||0)/A.n,avg=(B.by[c.id]||0)/B.n;return{c,now,avg,d:now-avg}}).filter(x=>x.avg>0&&x.d>Math.max(100000,x.avg*.3)).sort((a,b)=>b.d-a.d):[];
+  const savingsCat=B?expCats.map(c=>{const now=(A.by[c.id]||0)/A.n,avg=(B.by[c.id]||0)/B.n;return{c,now,avg,d:avg-now}}).filter(x=>x.avg>0&&x.d>Math.max(100000,x.avg*.2)).sort((a,b)=>b.d-a.d):[];
+  // projections
+  const pr=[];const rc=resCat(),zb=rc?balance(rc.id):0,avgSp=B?B.spent/B.n:A.spent/A.n;
+  if(rscope==="m"&&cur===NOWM){const d=+today().slice(8),D=daysIn(cur),flexP=A.flex/d*D,proj=A.fixed+flexP;const lim=expCats.reduce((a,c)=>a+c.plan,0);pr.push(["Oy oxiriga xarajat prognozi",proj,lim?`limit ${sh(lim)} · ${proj>lim?"oshadi":"sig'adi"}`:""])}
+  if(rscope==="y"&&cur.slice(0,4)===NOWM.slice(0,4)){const left=12-ms.length;pr.push(["Yil oxiriga jamg'arma",A.saved+A.saved/A.n*left,`oyiga o'rtacha ${sh(A.saved/A.n)}`]);pr.push(["Yil oxiriga xarajat",A.spent+A.spent/A.n*left,`oyiga o'rtacha ${sh(A.spent/A.n)}`])}
+  const dl=debtLeft(),dpm=(A.debt/A.n)||debtPlan();if(dl&&dpm)pr.push(["Asosiy qarz yopilishi",null,`${ml(shiftM(NOWM,Math.ceil(dl/dpm)))} · ${Math.ceil(dl/dpm)} oy`]);
+  if(avgSp)pr.push(["Zaxira yetadi",null,`${(zb/avgSp).toFixed(1).replace(".",",")} oylik xarajatga`]);
+  S.goals.forEach(g=>{const have=goalHave()[g.id].have,left=g.target-have;const r=S.tx.filter(t=>t.goal==g.id&&ms.includes(t.d.slice(0,7))).reduce((a,t)=>a+(t.k==="in"?-t.a:t.a),0)/A.n;if(left>0&&r>0)pr.push([`🎯 ${g.n}`,null,`${ml(shiftM(NOWM,Math.ceil(left/r)))} da yetiladi`])});
+  // recommendations
+  const rec=[];
+  if(A.inc&&A.sr<.2)rec.push(["warn",`Jamg'arish darajasi ${Math.round(A.sr*100)}%. Kamida 20% (${sh(A.inc*.2/A.n)}/oy) ga chiqarishni maqsad qiling.`]);
+  else if(A.sr>=.3)rec.push(["good",`Daromadning ${Math.round(A.sr*100)}%ini jamg'aryapsiz — a'lo natija.`]);
+  anom.slice(0,3).forEach(x=>rec.push(["bad",`${x.c.n}: oyiga ${sh(x.now)}, oxirgi 3 oy o'rtachasi ${sh(x.avg)} (+${pct(x.d,x.avg)}%). Sababini tekshiring.`]));
+  savingsCat.slice(0,2).forEach(x=>rec.push(["good",`${x.c.n} o'rtachadan ${sh(x.d)} kam — yiliga ${sh(x.d*12)} tejash.`]));
+  const topFlex=cats.filter(([k])=>!FIXEDX.includes(k))[0];if(topFlex)rec.push(["info",`Eng katta erkin xarajat — ${cat(topFlex[0]).n}. Uni 15% qisqartirsangiz, yiliga ${sh(topFlex[1]/A.n*.15*12)} tejaysiz.`]);
+  const wdMax=A.wd.indexOf(Math.max(...A.wd)),wdAvg=A.wd.reduce((a,b)=>a+b,0)/7;const WD=["Dushanba","Seshanba","Chorshanba","Payshanba","Juma","Shanba","Yakshanba"];
+  if(wdAvg&&A.wd[wdMax]>wdAvg*1.4)rec.push(["info",`${WD[wdMax]} kunlari o'rtachadan ${pct(A.wd[wdMax]-wdAvg,wdAvg)}% ko'p sarflaysiz.`]);
+  if(dl&&dpm){const mo=Math.ceil(dl/dpm),mo2=Math.ceil(dl/(dpm+500000));if(mo-mo2>0)rec.push(["info",`Qarzga oyiga +500 ming to'lasangiz, ${mo-mo2} oy tezroq yopiladi.`])}
+  const ov=S.loans.filter(l=>l.t==="lent"&&lOver(l));if(ov.length)rec.push(["bad",`${ov.length} ta qarzdorning muddati o'tgan: ${sh(ov.reduce((a,l)=>a+lRemU(l),0))}. Eslatma yuboring.`]);
+  if(avgSp&&zb<avgSp*3)rec.push(["warn",`Zaxira ${(zb/avgSp).toFixed(1).replace(".",",")} oylik xarajatga yetadi. 3 oyga yetishi uchun yana ${sh(avgSp*3-zb)} kerak.`]);
+  if(pareto.length&&cats.length>2)rec.push(["info",`Xarajatlarning 80%i ${pareto.length} ta kategoriyada: ${pareto.join(", ")}. Tejashni shulardan boshlang.`]);
+  // headline
+  const head=`${rLabel()} davomida ${sh(A.inc)} kirim bo'ldi: ${pct(A.spent,A.inc)}% xarajatga, ${pct(A.debt,A.inc)}% qarzga, ${pct(A.saved,A.inc)}% jamg'armaga ketdi.`+(P?` Xarajatlar ${pl}ga nisbatan ${chg(A.spent,P.spent)>0?chg(A.spent,P.spent)+"% oshdi":Math.abs(chg(A.spent,P.spent))+"% kamaydi"}.`:"");
+  // charts
+  const W=340;
+  let chart1="";
+  if(rscope==="m"){const D=daysIn(cur),n=cur===NOWM?+today().slice(8):cur<NOWM?D:0,lim=expCats.reduce((a,c)=>a+c.plan,0);const cum=[];let a=0;for(let d=1;d<=D;d++){A.exps.filter(t=>+t.d.slice(8)===d).forEach(t=>a+=t.a);cum.push(a)}
+    const mx=Math.max(lim,...cum,1),H=150,X=d=>12+d*(W-24)/D,Y=v=>10+(H-34)*(1-v/mx);
+    let g=`<line x1="12" x2="${W-12}" y1="${H-24}" y2="${H-24}" stroke="var(--line)"/>`;if(lim)g+=`<line x1="${X(0)}" y1="${Y(0)}" x2="${X(D)}" y2="${Y(lim)}" stroke="var(--mut)" stroke-dasharray="5 4"/><text x="${W-14}" y="${Y(lim)-4}" text-anchor="end" font-size="9" fill="var(--mut)">limit ${sh(lim)}</text>`;
+    g+=`<polyline fill="none" stroke="var(--co2)" stroke-width="2.5" points="${[`${X(0)},${Y(0)}`,...cum.slice(0,n).map((v,i)=>`${X(i+1)},${Y(v)}`)].join(" ")}"/>`;
+    [1,8,15,22,D].forEach(d=>g+=`<text x="${X(d)}" y="${H-8}" text-anchor="middle" font-size="9" fill="var(--mut)">${d}</text>`);
+    chart1=`<h3 class="ah">Xarajat sur'ati: haqiqiy va limit chizig'i</h3><div class="fig"><svg viewBox="0 0 ${W} ${H}">${g}</svg></div><p class="lab" style="margin:2px 0 0">Ko'k chiziq kesik chiziqdan yuqorida bo'lsa — limitdan tezroq sarflanyapti.</p>`}
+  else{const M=ms.slice(-12),stt=M.map(m=>agg([m])),mx=Math.max(1,...stt.map(x=>Math.max(x.inc,x.spent+x.debt+x.saved))),H=160,bw=(W-12)/M.length,Y=v=>(H-24)*(1-v/mx);
+    let g=`<line x1="0" x2="${W}" y1="${H-22}" y2="${H-22}" stroke="var(--line)"/>`;
+    stt.forEach((x,i)=>{const x0=6+i*bw;g+=`<rect x="${x0+bw*.12}" y="${Y(x.inc)}" width="${bw*.34}" height="${H-22-Y(x.inc)}" fill="#0e9f6e" rx="2"/>`;let y=H-22;[[x.spent,"#f97316"],[x.debt,"#e11d48"],[x.saved,"#1240e0"]].forEach(([v,c])=>{const h=(H-22)*v/mx;if(h>0){y-=h;g+=`<rect x="${x0+bw*.5}" y="${y}" width="${bw*.34}" height="${h}" fill="${c}"/>`}});g+=`<text x="${x0+bw/2}" y="${H-8}" text-anchor="middle" font-size="9" fill="var(--mut)">${OY[+M[i].slice(5)-1].slice(0,3)}</text>`});
+    chart1=`<h3 class="ah">Oylar bo'yicha: kirim va qayerga ketgani</h3><div class="fig"><svg viewBox="0 0 ${W} ${H}">${g}</svg></div><div class="leg2"><span><i class="dot" style="background:#0e9f6e"></i>Kirim</span><span><i class="dot" style="background:#f97316"></i>Xarajat</span><span><i class="dot" style="background:#e11d48"></i>Qarz</span><span><i class="dot" style="background:#1240e0"></i>Jamg'arma</span></div>`}
+  const top=cats.slice(0,7),cmx=Math.max(1,...top.map(([k,v])=>Math.max(v,P?P.by[k]||0:0)));
+  const chart2=top.length?`<h3 class="ah">Kategoriyalar${P?` · ${esc(pl)} bilan`:""}</h3>${top.map(([k,v])=>{const c=cat(k),pv=P?P.by[k]||0:0;return`<div style="margin:7px 0"><div class="row2" style="padding:0"><span><i class="dot" style="background:${c.c}"></i>${esc(c.n)} <span class="lab">${pct(v,A.spent)}%</span></span><b>${sh(v)} ${P?chgB(v,pv,true):""}</b></div><div class="trk" style="height:9px"><i style="width:${v/cmx*100}%;background:${c.c}"></i></div>${P?`<div class="trk" style="height:4px;margin-top:2px"><i style="width:${pv/cmx*100}%;background:var(--mut);opacity:.5"></i></div>`:""}</div>`}).join("")}${P?`<p class="lab" style="margin:4px 0 0">Ingichka kulrang chiziq — ${esc(pl)}.</p>`:""}`:"";
+  const wmx=Math.max(1,...A.wd);const chart3=A.wd.some(x=>x)?`<h3 class="ah">Hafta kunlari bo'yicha o'rtacha erkin sarf</h3><div class="wk">${A.wd.map((v,i)=>`<div><b style="height:${Math.max(3,v/wmx*80)}px;background:${i===wdMax?"var(--amb)":"var(--co2)"}"></b><span>${["Du","Se","Ch","Pa","Ju","Sh","Ya"][i]}</span><i>${sh(v)}</i></div>`).join("")}</div>`:"";
+  return`<div class="card" id="s-an"><h2>📊 Analitika<small>${esc(rLabel())}${P?" · "+esc(pl)+" bilan":""}</small></h2>
+   <p class="ahl">${esc(head)}</p>
+   <div class="akp">${kpis.map(([l,v,pv,gd])=>`<div><span class="lab">${l}</span><b>${l==="Xaridlar soni"?v:sh(v)}</b>${P?chgB(v,pv,gd):""}</div>`).join("")}</div>
+   <h3 class="ah">Daromad qayerga ketdi</h3>
+   <div class="sbar">${st.map(([l,v,c])=>v>0?`<i style="width:${v/stT*100}%;background:${c}" title="${l}"></i>`:"").join("")}${rest?`<i style="width:${rest/stT*100}%;background:var(--zone)"></i>`:""}</div>
+   <div class="leg2">${st.map(([l,v,c])=>`<span><i class="dot" style="background:${c}"></i>${l} ${A.inc?pct(v,A.inc):0}%</span>`).join("")}${rest?`<span><i class="dot" style="background:var(--zone);border:1px solid var(--line)"></i>Qoldi ${pct(rest,A.inc)}%</span>`:""}</div>
+   <div class="row2" style="margin-top:10px"><span>Jamg'arish darajasi</span><b class="${A.sr>=.2?"ok":"up"}">${Math.round(A.sr*100)}%</b></div>
+   <div class="row2"><span>O'rtacha xarid</span><b>${f(A.avg)}</b></div>
+   ${A.big?`<div class="row2"><span>Eng katta xarajat</span><b>${sh(A.big.a)} · ${esc(cat(A.big.cat).n)}</b></div>`:""}
+   ${rscope!=="m"?`<div class="row2"><span>Oyiga o'rtacha xarajat</span><b>${f(A.spent/A.n)}</b></div>`:""}
+   ${chart1}${chart2}${chart3}
+   ${anom.length?`<h3 class="ah">⚠️ G'ayrioddiy o'sish (3 oy o'rtachasiga nisbatan)</h3>${anom.slice(0,4).map(x=>`<div class="row2"><span>${esc(x.c.n)}</span><b class="up">+${sh(x.d)} (+${pct(x.d,x.avg)}%)</b></div>`).join("")}`:""}
+   ${pr.length?`<h3 class="ah">🔮 Prognozlar</h3>${pr.map(([l,v,n])=>`<div class="prow"><span>${esc(l)}</span><span>${v!==null?`<b>${sh(v)}</b>`:""}<span class="lab">${esc(n)}</span></span></div>`).join("")}`:""}
+   ${rec.length?`<h3 class="ah">💡 Tavsiyalar</h3>${rec.map(([lv,t])=>insHTML({lv,t})).join("")}`:""}
+  </div>`;
+}
 let rscope="m";
 function rFilter(){const y=cur.slice(0,4);return d=>rscope==="all"||(rscope==="y"?d.slice(0,4)===y:d.slice(0,7)===cur)}
 const rLabel=()=>rscope==="all"?"Barcha vaqt":rscope==="y"?cur.slice(0,4)+" yil":ml(cur);
@@ -1548,8 +1645,9 @@ function repReport(){
    <div class="kp" style="margin-top:10px">${[["Kirimlar",D.inc,"#b9f6d0"],["Xarajatlar",D.exp,"#ffd0d8"],["Qarz to'lovi",D.debt,"#ffd0d8"],["Zaxira + maqsad",D.resIn+D.gIn-D.resOut-D.gOut,"#fff"]].map(([l,v,c])=>`<div style="background:rgba(255,255,255,.12);border:0;box-shadow:none"><span class="lab">${l}</span><b style="color:${c}">${f(v)}</b></div>`).join("")}</div>
    <div class="lim"><div><div class="lab">Hozir hisobda</div><b>${f(balUpTo(NOWM))}</b></div><div style="text-align:right"><div class="lab">Sof boylik</div><b>${f(nw.net)}</b></div></div></div>
   <div class="btns" style="margin-bottom:14px"><button class="btn" id="xlsx" style="background:#16a34a">📊 Excelga yuklash</button><button class="btn ghost" id="rshare">Matn ulashish</button></div>
-  <div class="chips" style="margin:-4px 0 12px">${[["s-inc","Kirimlar"],["s-exp","Xarajatlar"],["s-debt","Asosiy qarz"],["s-lent","Berilgan"],["s-bor","Olingan"],["s-res","Zaxira"],["s-goal","Maqsadlar"],["s-gold","Oltin"],["s-nw","Sof boylik"]].map(([i,t])=>`<button class="chip" data-jump="${i}">${t}</button>`).join("")}</div>
+  <div class="chips" style="margin:-4px 0 12px">${[["s-an","📊 Analitika"],["s-inc","Kirimlar"],["s-exp","Xarajatlar"],["s-debt","Asosiy qarz"],["s-lent","Berilgan"],["s-bor","Olingan"],["s-res","Zaxira"],["s-goal","Maqsadlar"],["s-gold","Oltin"],["s-nw","Sof boylik"]].map(([i,t])=>`<button class="chip" data-jump="${i}">${t}</button>`).join("")}</div>
   ${m1?`<div class="card"><h2>${esc(R.head)}<small>${R.sc.tot}/100 · ${R.sc.lbl[0]}</small></h2>${R.good.map(t=>`<div class="ins"><i class="lv-good">✓</i><span>${esc(t)}</span></div>`).join("")}${R.fix.map(x=>`<div class="ins"><i class="lv-warn">!</i><span>${esc(x.t)}<br><b style="font-weight:600;color:var(--co2)">→ ${esc(x.a)}</b></span></div>`).join("")}</div>`:""}
+  ${analyticsHTML()}
   ${sec("s-inc","💵 Kirimlar",`${D.incomes.length} ta · ${f(D.inc)}`,
     (Object.keys(byInc).length?tbl(["Turi","Summa","Ulush"],Object.entries(byInc).sort((a,b)=>b[1]-a[1]).map(([k,v])=>trow([`<i class="dot" style="background:${cat(k).c}"></i>${esc(cat(k).n)}`,f(v),pct(v,D.inc)+"%"])),["Jami",f(D.inc),"100%"]):"")+
     (D.incomes.length?`<details><summary class="lab" style="margin-top:8px;cursor:pointer">Har bir kirim (${D.incomes.length})</summary>${tbl(["Sana","Turi","Summa"],D.incomes.map(t=>trow([dfmt(t.d),esc(cat(t.cat).n)+(t.note?`<span class="lab" style="display:block">${esc(t.note)}</span>`:""),amtT(t)])))}</details>`:`<p class="lab">Kirim yo'q.</p>`))}
@@ -1643,6 +1741,12 @@ async function exportXlsx(){
   const sub=`${rLabel()} · ${today().split("-").reverse().join(".")} holatiga`;
   const usdv=t=>t.cur==="USD"?t.ua:"";
   xSummary(wb,D,nw,G);
+  {const {A,P}=anaData();const pl=rscope==="m"?ml(shiftM(cur,-1)):rscope==="y"?(+cur.slice(0,4)-1)+" yil":"—";const ch=(a,b)=>b?(a-b)/Math.abs(b):"";
+    xSheet(wb,"Analitika",{title:"📊 Analitika: davrlarni solishtirish",sub:`${rLabel()} va ${pl}`,tab:XC.brand,cols:[{h:"Ko'rsatkich",w:30,bold:true},{h:rLabel(),t:"money",w:18,bold:true},{h:pl,t:"money",w:18},{h:"O'zgarish",t:"pct",w:12,sign:true}],
+      rows:[["Kirimlar",A.inc,P?P.inc:"",P?ch(A.inc,P.inc):""],["Xarajatlar",A.spent,P?P.spent:"",P?ch(A.spent,P.spent):""],["  Majburiy",A.fixed,P?P.fixed:"",P?ch(A.fixed,P.fixed):""],["  Erkin",A.flex,P?P.flex:"",P?ch(A.flex,P.flex):""],["Asosiy qarzga to'lov",A.debt,P?P.debt:"",P?ch(A.debt,P.debt):""],["Jamg'arildi (zaxira + maqsad)",A.saved,P?P.saved:"",P?ch(A.saved,P.saved):""],["Jamg'arish darajasi, %",Math.round(A.sr*100),P?Math.round(P.sr*100):"",""],["Kunlik o'rtacha erkin sarf",Math.round(A.daily),P?Math.round(P.daily):"",P?ch(A.daily,P.daily):""],["Xaridlar soni",A.cnt,P?P.cnt:"",P?ch(A.cnt,P.cnt):""],["O'rtacha xarid",Math.round(A.avg),P?Math.round(P.avg):"",P?ch(A.avg,P.avg):""]]});
+    const cs=Object.keys({...A.by,...(P?P.by:{})});
+    xSheet(wb,"Kategoriya tahlili",{title:"🛒 Kategoriyalar: ulush va o'zgarish",sub:`${rLabel()} va ${pl}`,tab:XC.amb,cols:[{h:"Kategoriya",w:26,bold:true},{h:rLabel(),t:"money",w:16,bold:true},{h:"Ulush",t:"pct",w:9},{h:pl,t:"money",w:16},{h:"Farq",t:"money",w:15,sign:true},{h:"O'zgarish",t:"pct",w:11}],
+      rows:cs.map(k=>[cat(k).n,A.by[k]||0,A.spent?(A.by[k]||0)/A.spent:0,P?P.by[k]||0:"",P?(A.by[k]||0)-(P.by[k]||0):"",P&&P.by[k]?((A.by[k]||0)-P.by[k])/P.by[k]:""]).sort((a,b)=>b[1]-a[1]),total:["JAMI",A.spent,1,P?P.spent:"",P?A.spent-P.spent:"",""]});}
   xSheet(wb,"Kirimlar",{title:"💵 Kirimlar",sub,tab:XC.grn,cols:[{h:"Sana",t:"date",w:12},{h:"Turi",w:22},{h:"Izoh",w:34,wrap:true},{h:"Summa, so'm",t:"money",w:16,bold:true},{h:"Dollar",t:"usd",w:11},{h:"Kurs",t:"num",w:10}],
     rows:D.incomes.map(t=>[t.d,cat(t.cat).n,t.note||"",t.a,usdv(t),t.cur==="USD"?t.rate:""]),total:["","","JAMI",D.inc,"",""]});
   xSheet(wb,"Xarajatlar",{title:"🛒 Xarajatlar",sub,tab:XC.red,cols:[{h:"Sana",t:"date",w:12},{h:"Kategoriya",w:22},{h:"Izoh",w:34,wrap:true},{h:"Summa, so'm",t:"money",w:16,bold:true},{h:"Dollar",t:"usd",w:11},{h:"Kurs",t:"num",w:10}],
