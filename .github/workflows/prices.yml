@@ -1,8 +1,7 @@
 name: Oltin va dollar narxini yangilash
 on:
   schedule:
-    - cron: "17 4 * * *"    # Toshkent vaqti 09:17
-    - cron: "47 10 * * *"   # Toshkent vaqti 15:47
+    - cron: "13 2-15 * * *"   # Toshkent vaqti 07:13 dan 20:13 gacha har soatda
   workflow_dispatch:
 permissions:
   contents: write
