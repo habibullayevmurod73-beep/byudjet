@@ -223,7 +223,7 @@ table.rt td,table.rt th{padding:7px 6px;font-size:13px}table.rt tr.tf td{font-we
 </div>
 <script>
 {
-const APPV="6.3";
+const APPV="6.4";
 /* iPhone: ikki marta bosish va chimchilab kattalashtirishni o'chirish */
 ["gesturestart","gesturechange","gestureend"].forEach(ev=>document.addEventListener(ev,e=>e.preventDefault(),{passive:false}));
 document.addEventListener("touchmove",e=>{if(e.touches&&e.touches.length>1)e.preventDefault()},{passive:false});
@@ -615,7 +615,8 @@ async function fetchGold(force){
   if(pj&&pj.gold&&pj.gold.sell&&+pj.gold.sell[10]>1e6){const n=o=>Object.fromEntries(Object.entries(o).map(([k,v])=>[+k,+v]));
     const at=pj.gold.date||pj.updated;const prev=S.goldPx.at;if(force||!S.goldPx.at||at>=S.goldPx.at||S.goldPx.src!=="qo'lda"){S.goldPx={sell:n(pj.gold.sell),buy:n(pj.gold.buy),dmg:n(pj.gold.dmg),at,src:"Markaziy bank"};save()}
     pjNew=at!==prev;if(at>=today())return pjNew?"new":"same";}
-  for(const u of ["https://cbu.uz/uz/banknotes-coins/gold-bars/prices/","https://api.allorigins.win/raw?url="+encodeURIComponent("https://cbu.uz/uz/banknotes-coins/gold-bars/prices/")])
+  const CBUG="https://cbu.uz/uz/banknotes-coins/gold-bars/prices/";
+  for(const u of [CBUG,"https://api.allorigins.win/raw?url="+encodeURIComponent(CBUG),"https://corsproxy.io/?url="+encodeURIComponent(CBUG),"https://api.codetabs.com/v1/proxy?quest="+encodeURIComponent(CBUG)])
   try{const r=await fetch(u,{cache:"no-store"});if(!r.ok)continue;
     const txt=(await r.text()).replace(/<[^>]+>/g," ").replace(/&nbsp;|\u00a0/g," ").replace(/\s+/g," ");
     const re=/(5|10|20|50|100)\s*gramm\s*([\d\s]+?)\s*so.m\s*([\d\s]+?)\s*so.m\s*([\d\s]+?)\s*so.m/g;let m,n=0;const P={sell:{},buy:{},dmg:{}};

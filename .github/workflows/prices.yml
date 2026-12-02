@@ -1,19 +1,34 @@
 name: Oltin va dollar narxini yangilash
 on:
   schedule:
-    - cron: "13 2-15 * * *"   # Toshkent vaqti 07:13 dan 20:13 gacha har soatda
+    - cron: "7 3 * * *"    # Toshkent 08:07 — kun bo'yi kuzatib turadi
+    - cron: "37 7 * * *"   # zaxira ishga tushirish
   workflow_dispatch:
 permissions:
   contents: write
+concurrency:
+  group: prices
+  cancel-in-progress: false
 jobs:
   update:
     runs-on: ubuntu-latest
+    timeout-minutes: 350
     steps:
       - uses: actions/checkout@v4
-      - run: python3 .github/scripts/prices.py
-      - name: Saqlash
+      - name: Markaziy bank narxini kuzatish
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add prices.json
-          git diff --cached --quiet || (git commit -m "Narxlar yangilandi" && git push)
+          TODAY=$(TZ=Asia/Tashkent date +%F)
+          for i in $(seq 1 22); do
+            git pull -q --rebase origin main || true
+            python3 .github/scripts/prices.py || true
+            git add prices.json
+            if ! git diff --cached --quiet; then git commit -q -m "Narxlar yangilandi" && git push -q origin HEAD:main || true; fi
+            GD=$(python3 -c "import json;print(json.load(open('prices.json')).get('gold',{}).get('date',''))")
+            HOUR=$(TZ=Asia/Tashkent date +%H)
+            echo "Tekshiruv $i: oltin sanasi $GD, bugun $TODAY, soat $HOUR"
+            if [ "$GD" = "$TODAY" ]; then echo "Bugungi narx olindi"; break; fi
+            if [ "$HOUR" -ge 21 ]; then echo "Kech bo'ldi, to'xtatildi"; break; fi
+            sleep 900
+          done
