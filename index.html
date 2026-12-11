@@ -223,7 +223,7 @@ table.rt td,table.rt th{padding:7px 6px;font-size:13px}table.rt tr.tf td{font-we
 </div>
 <script>
 {
-const APPV="6.4";
+const APPV="6.5";
 /* iPhone: ikki marta bosish va chimchilab kattalashtirishni o'chirish */
 ["gesturestart","gesturechange","gestureend"].forEach(ev=>document.addEventListener(ev,e=>e.preventDefault(),{passive:false}));
 document.addEventListener("touchmove",e=>{if(e.touches&&e.touches.length>1)e.preventDefault()},{passive:false});
@@ -362,6 +362,7 @@ function insights(s){
   const fc=forecast(s),prev=stats(shiftM(s.m,-1));
   if(!s.tx.length){add("info",`${ml(s.m)} uchun hali yozuv yo'q. Pastdagi + tugmasi bilan xarajat qo'shing yoki "Rejadagidek kiritish"ni bosing.`);}
   if(s.m===NOWM&&s.salLeft>0){const d=+today().slice(8);if(d>S.payCash)add("warn",`Oylikdan ${f(s.salLeft)} so'm hali kiritilmagan. Olgan bo'lsangiz, bosh sahifadagi "Oylik tushdi" tugmasi bilan kiriting.`);else add("info",`Oylik kutilmoqda: ${f(s.salLeft)} so'm (plastik ≈ ${S.payCard}-sana, naqd ≈ ${S.payCash}-sana). Olganingizda "Oylik tushdi" tugmasini bosing.`)}
+  {const big=S.loans.filter(l=>l.bud&&l.t==="bor"&&l.d.slice(0,7)===s.m&&l.a*lK(l)>=5000000);if(big.length)add("warn",`Bu oy olingan ${big.length} ta katta qarz (${f(big.reduce((a,l)=>a+l.a*lK(l),0))}) hisobingizga qo'shilgan. Agar ular eski qarz bo'lsa, "Hisobimda" ni bosib, "Eski" deb belgilang.`)}
   {const b=balUpTo(s.m);if(b<0)add("bad",`Hisobingiz minusda: ${f(b)} so'm. Xarajatlar kiritilgan puldan oshib ketgan — kirimlarni tekshiring.`)}
   if(s.left<0&&s.sal>=S.salary)add("bad",`Bu oy minusda: chiqimlar daromaddan ${f(-s.left)} so'm oshib ketdi.`);
   if(s.m===NOWM&&fc.left)add("info",`Bugundan oy oxirigacha ${fc.left} kun. Erkin xarajatlar uchun kuniga ${f(fc.limit)} so'mgacha sarflasangiz, reja buzilmaydi.`);
@@ -428,6 +429,21 @@ function goalsHTML(short){
     return`<div class="goal"><div class="row2"><span><b style="font-family:Inter">🎯 ${esc(g.n)}</b></span><b>${pct(have,g.target)}%</b></div><div class="prog"><i style="width:${Math.min(100,pct(have,g.target))}%;background:${done?"var(--grn)":"var(--co2)"}"></i></div><div class="row2 lab"><span>${f(have)} / ${sh(g.target)}</span><span>${eta?(short?"":"yetish: ")+eta:left?`yana ${sh(left)}`:""}</span></div>
      <div class="btns" style="margin-top:8px"><button class="btn sm" style="width:100%" data-gadd="${g.id}">+ Pul qo'shish</button><button class="btn ghost sm" style="width:100%" data-gout="${g.id}">Olish</button></div></div>`}).join("");
 }
+function balSheet(){
+  const ms=allMonths().filter(m=>m<=(cur<NOWM?cur:NOWM));const T={inc:0,spent:0,debt:0,sav:0,gput:0,lendOut:0,lendIn:0,borIn:0,borOut:0,goldOut:0,goldIn:0};
+  ms.forEach(m=>{const s=stats(m);for(const k in T)T[k]+=s[k]||0});
+  const bal=balUpTo(cur<NOWM?cur:NOWM);
+  const rows=[["Boshlang'ich qoldiq",S.openBal||0],["Kirimlar (oylik, qo'shimcha, olingan pullar)",T.inc],["Xarajatlar",-T.spent],["Asosiy qarzga to'lov",-T.debt],["Zaxiraga qo'yildi",-T.sav],["Maqsadlarga qo'yildi",-T.gput],["Qarz berildi",-T.lendOut],["Berilgan qarz qaytdi",T.lendIn],["Qarz olindi (qo'lga kelgan)",T.borIn],["Olingan qarz qaytarildi",-T.borOut],["Oltin sotib olindi",-T.goldOut],["Oltin sotildi",T.goldIn]].filter(r=>r[1]);
+  const bl=S.loans.filter(l=>l.bud).sort((a,b)=>lK(b)*b.a-lK(a)*a.a);
+  $("pn").innerHTML=`<div class="grab"></div><div class="lab">Hisob qanday hisoblandi</div><div class="big">${f(bal)}</div>
+   ${rows.map(([l,v])=>`<div class="row2"><span>${l}</span><b class="${v<0?"up":"ok"}">${v<0?"−":"+"}${f(Math.abs(v))}</b></div>`).join("")}
+   <div class="row2" style="border-top:2px solid var(--line);padding-top:8px"><b>Hisobda</b><b>${f(bal)}</b></div>
+   ${bl.length?`<h2 style="font-size:15px;margin:16px 0 4px">Hisobga ta'sir qilayotgan qarzlar</h2><p class="lab" style="margin:0 0 6px">Eski qarz bo'lsa (pul hozir kelmagan yoki ketmagan), "Eski" tugmasini bosing — hisobdan chiqariladi.</p>
+   ${bl.map(l=>`<div class="upc"><span>${l.t==="lent"?"↙ berildi":"↗ olindi"} · <b style="font-family:Inter">${esc(l.who)}</b><span class="lab" style="display:block">${dfmt(l.d)} · ${l.t==="lent"?"−":"+"}${fL(l,l.a)}</span></span><button class="btn ghost sm" data-unbud="${l.id}">Eski</button></div>`).join("")}`:""}
+   <button class="btn ghost" id="bsC" style="margin-top:12px">Yopish</button>`;
+  document.querySelectorAll("[data-unbud]").forEach(b=>b.onclick=()=>{const l=S.loans.find(x=>String(x.id)===b.dataset.unbud);l.bud=false;save();render();balSheet();toast(`${l.who}: hisobdan chiqarildi · hisob ${f(balUpTo(NOWM))}`,()=>{l.bud=true;save();render();balSheet()})});
+  $("bsC").onclick=closeSheet;$("pn").scrollTop=0;$("sheet").classList.add("on");
+}
 function resSheet(mode){
   const rc=resCat();if(!rc){toast("Zaxira kategoriyasi yo'q");return}
   const bal=balance(rc.id),out=mode==="out",hb=balUpTo(NOWM>cur?NOWM:cur);
@@ -470,7 +486,7 @@ function home(){
   const recent=[...s.tx].sort((a,b)=>b.d.localeCompare(a.d)||b.id-a.id).slice(0,5);
   const flex=S.cats.filter(isFlex),fixed=S.cats.filter(c=>!isFlex(c));
   $("v-home").innerHTML=`
-  ${(()=>{const bal=balUpTo(cur),pa=planAll();return`<div class="card hero"><div class="hg"><div><div class="lab">${cur<NOWM?ml(cur)+" oxirida hisobda":"Hisobimda"}</div><div class="big" style="${bal<0?"color:#ffb3c0":""}">${f(bal)}</div><div class="lab">so'm ≈ $${fU(Math.round(bal/S.rate))}</div>
+  ${(()=>{const bal=balUpTo(cur),pa=planAll();return`<div class="card hero" id="herobal" style="cursor:pointer"><div class="hg"><div><div class="lab">${cur<NOWM?ml(cur)+" oxirida hisobda":"Hisobimda"}</div><div class="big" style="${bal<0?"color:#ffb3c0":""}">${f(bal)}</div><div class="lab">so'm ≈ $${fU(Math.round(bal/S.rate))}</div>
    <div class="lab" style="margin-top:6px">Bu oy: <b style="color:#b9f6d0">+${sh(s.inc+s.lendIn+s.borIn+s.goldIn)}</b> · <b style="color:#ffd0d8">−${sh(s.out+s.lendOut+s.borOut+s.goldOut)}</b></div></div>${ring(pa?s.out/pa:0,"limitdan")}</div>`})()}
    ${cur===NOWM?`<div class="lim"><div><div class="lab">Kunlik limit · ${fc.left} kun qoldi</div><b>${f(fc.limit)} so'm</b></div><div style="text-align:right"><div class="lab">bugun sarflandi</div><b style="font-size:16px;color:${fc.spentToday>fc.limit?"#ffb3c0":"#fff"}">${f(fc.spentToday)}</b></div></div>`:cur<NOWM?`<div class="lim"><span class="lab">Oy yakunlandi</span><b style="font-size:16px">${s.left>=0?"Rejada ✓":"Minusda"}</b></div>`:""}</div>
   ${(()=>{const rc=resCat(),zb=rc?balance(rc.id):0,gt=goalsTotal(),G=goldSum();return`<div class="pots"><button class="pot" id="potZ"><span>🛟 Zaxira</span><b>${sh(zb)}</b><i>${rc&&rc.plan?"limit "+sh(rc.plan)+"/oy":""}</i></button><button class="pot" id="potG"><span>🎯 Maqsadlar</span><b>${sh(gt)}</b><i>${S.goals.length} ta maqsad</i></button><button class="pot" id="potO"><span>🥇 Oltin</span><b>${sh(G.val)}</b><i>${G.n?fU(G.g)+" g":"yo'q"}</i></button>
@@ -498,7 +514,7 @@ function home(){
   <div class="card" id="goalsBox"><h2>🎯 Maqsadlar<small>har biri alohida hisob</small></h2>${goalsHTML(true)}</div>
   <div class="card"><h2>Oxirgi yozuvlar<small>${s.tx.length} ta</small></h2>${recent.length?recent.map(txRow).join(""):`<div class="empty">Bu oyda hali yozuv yo'q.<br>Pastdagi <b>+</b> tugmasini bosing.</div>`}</div>`;
   $("more").onclick=()=>{rtab="month";go("rep")};
-  $("qv").onclick=()=>smartSheet(true);$("potZ").onclick=()=>resSheet("in");$("potO").onclick=()=>goldSheet();$("potL").onclick=()=>{lt="lent";lshow="open";lview="list";go("loan")};$("potB").onclick=()=>{lt="bor";lshow="open";lview="list";go("loan")};$("potG").onclick=()=>{const g=$("goalsBox");if(g)g.scrollIntoView({behavior:"smooth",block:"start"})};$("goldcard").onclick=()=>goldSheet();$("goldadd").onclick=e=>{e.stopPropagation();goldForm(null)};
+  $("qv").onclick=()=>smartSheet(true);$("herobal").onclick=e=>{if(!e.target.closest(".lim"))balSheet()};$("potZ").onclick=()=>resSheet("in");$("potO").onclick=()=>goldSheet();$("potL").onclick=()=>{lt="lent";lshow="open";lview="list";go("loan")};$("potB").onclick=()=>{lt="bor";lshow="open";lview="list";go("loan")};$("potG").onclick=()=>{const g=$("goalsBox");if(g)g.scrollIntoView({behavior:"smooth",block:"start"})};$("goldcard").onclick=()=>goldSheet();$("goldadd").onclick=e=>{e.stopPropagation();goldForm(null)};
   const st=$("saltop");if(st)st.onclick=()=>salSheet();$("qo").onclick=()=>ocrSheet();$("qr").onclick=()=>{rtab="report";go("rep")};
   const sr=$("seerep");if(sr)sr.onclick=()=>{cur=sr.dataset.m;rtab="report";go("rep")};
   const fb=$("fill");if(fb)fb.onclick=()=>{
@@ -756,17 +772,21 @@ function loanForm(l,presetWho){
    <div class="g2" style="margin-top:8px"><label class="lab">Berilgan sana<input type="date" id="ld" value="${L.d}"></label><label class="lab">Qaytarish muddati<input type="date" id="ldu" value="${L.due||""}"></label></div>
    <div class="chips" style="margin-top:0">${[["1 hafta",7],["2 hafta",14],["1 oy",30],["3 oy",90],["Muddatsiz",0]].map(([t,n])=>`<button class="chip" data-du="${n}">${t}</button>`).join("")}</div>
    <input id="ln" placeholder="Izoh (ixtiyoriy): nima uchun, telefon raqami..." value="${esc(L.note)}" style="margin-bottom:12px">
-   <label class="tog"><input type="checkbox" id="lb" ${L.bud?"checked":""}> Shu oyning byudjetiga ta'sir qilsin</label>
+   <div class="lab" style="margin:2px 0 6px">Bu pul hozir hisobingizga ta'sir qiladimi?</div>
+   <div class="seg" style="margin-bottom:6px"><button data-bud="1" class="${L.bud?"on":""}">${L.t==="lent"?"Ha, hozir berdim":"Ha, pul hozir qo'limga keldi"}</button><button data-bud="0" class="${!L.bud?"on":""}">Yo'q, eski qarz</button></div>
+   <p class="lab" style="margin:0 0 12px">${L.bud?(L.t==="lent"?"Summa hisobingizdan ayiriladi.":"Summa hisobingizga qo'shiladi."):"Faqat qarz daftariga yoziladi, hisobingiz o'zgarmaydi."}</p>
    <button class="btn" id="lsv">${l?"Saqlash":"Qo'shish"}</button>${l?`<button class="btn red" id="ldel" style="margin-top:8px">O'chirish</button>`:""}<button class="btn ghost" id="lcl" style="margin-top:8px">Bekor qilish</button>`;
    const a=$("la");const showA=()=>{a.value=L.a?(L.cur==="USD"?L.a:f(L.a)):"";const u=$("lau");if(u)u.textContent=`≈ ${f(L.a*S.rate)} so'm · kurs ${f(S.rate)}`};
    a.oninput=()=>{if(L.cur==="USD"){L.a=parseD(a.value);const u=$("lau");if(u)u.textContent=`≈ ${f(L.a*S.rate)} so'm · kurs ${f(S.rate)}`}else{L.a=parse(a.value);a.value=L.a?f(L.a):""}};
    document.querySelectorAll("[data-qa]").forEach(b=>b.onclick=()=>{const v=+b.dataset.qa;L.a=v?L.a+v:0;showA()});
    document.querySelectorAll("[data-lc]").forEach(b=>b.onclick=()=>{L.who=$("lw").value;L.note=$("ln").value;const nc=b.dataset.lc;if(nc===(L.cur||"UZS"))return;L.a=nc==="USD"?Math.round(L.a/S.rate*100)/100:Math.round(L.a*S.rate);L.cur=nc==="USD"?"USD":undefined;draw()});
    document.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>{L.who=$("lw").value;L.note=$("ln").value;L.t=b.dataset.t;draw()});
+   document.querySelectorAll("[data-bud]").forEach(b=>b.onclick=()=>{L.who=$("lw").value;L.note=$("ln").value;L.d=$("ld").value||L.d;L.due=$("ldu").value;L.bud=b.dataset.bud==="1";draw()});
    document.querySelectorAll("[data-du]").forEach(b=>b.onclick=()=>{const n=+b.dataset.du;$("ldu").value=n?addDays($("ld").value||today(),n):""});
    $("lcl").onclick=closeSheet;
-   $("lsv").onclick=()=>{L.who=$("lw").value.trim();L.d=$("ld").value||today();L.due=$("ldu").value;L.note=$("ln").value;L.bud=$("lb").checked;
-     if(!L.who){$("lw").focus();toast("Ismni yozing");return}if(!L.a){a.focus();toast("Summani kiriting");return}
+   $("lsv").onclick=()=>{L.who=$("lw").value.trim();L.d=$("ld").value||today();L.due=$("ldu").value;L.note=$("ln").value;
+     if(!L.who){$("lw").focus();toast("Ismni yozing");return}
+     if(L.bud&&L.t==="bor"&&L.a*lK(L)>=10000000&&!L._okBig){L._okBig=true;toast(`Diqqat: ${fL(L,L.a)} hisobingizga qo'shiladi. Eski qarz bo'lsa "Yo'q, eski qarz"ni tanlang. Shu holicha saqlash uchun yana bosing.`);return}if(!L.a){a.focus();toast("Summani kiriting");return}
      if(l){const i=S.loans.findIndex(x=>x.id===l.id);S.loans[i]=L}else{L.id=Date.now();S.loans.push(L)}
      lt=L.t;save();closeSheet();render();toast(l?"Saqlandi":`${L.t==="lent"?"Berilgan":"Olingan"} qarz yozildi: ${fL(L,L.a)}`)};
    const d=$("ldel");if(d)d.onclick=()=>{const i=S.loans.findIndex(x=>x.id===l.id),old=S.loans[i];S.loans.splice(i,1);save();closeSheet();render();toast("Qarz o'chirildi",()=>{S.loans.splice(i,0,old);save();render()})};
@@ -814,6 +834,7 @@ function loanDetail(id){
    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div><div class="lab">${l.t==="lent"?"Siz qarz bergansiz":"Siz qarz olgansiz"}</div><h2 style="margin:0;font-size:22px">${esc(l.who)}</h2></div>${dueBadge(l)}</div>
    <div class="big" style="margin:12px 0 2px;color:${rem?(l.t==="lent"?"var(--grn)":"var(--red)"):"var(--mut)"}">${fL(l,rem)}</div><div class="lab">${l.cur==="USD"?`≈ ${f(rem*S.rate)} so'm`:"so'm"} qoldi · jami ${fL(l,l.a)} · ${dfmt(l.d)}${l.note?" · "+esc(l.note):""}</div>
    <div class="prog"><i style="width:${pct(lPaid(l),l.a)}%"></i></div>
+   <div class="row2" style="align-items:center"><span class="lab">${l.bud?"💳 Hisobga ta'sir qiladi":"📒 Faqat daftarda (hisobga ta'sir qilmaydi)"}</span><button class="btn ghost sm" id="ltog">${l.bud?"Eski qarz deb belgilash":"Hisobga qo'shish"}</button></div>
    ${rem?`<div class="g2" style="margin-top:12px"><input class="n" id="pa" inputmode="decimal" placeholder="${l.cur==="USD"?"Summa, $":"Summa, so'm"}"><input type="date" id="pd" value="${today()}"></div>
    <div class="btns"><button class="btn" id="ppart">${l.t==="lent"?"Qaytardi":"Qaytardim"}</button><button class="btn ghost" id="pfull">To'liq yopish</button></div>`:""}
    <h2 style="font-size:15px;margin:16px 0 4px">Qaytarishlar tarixi</h2>
@@ -827,7 +848,8 @@ function loanDetail(id){
    let armL=false;$("ldel2").onclick=()=>{if(!armL){armL=true;$("ldel2").textContent="Yana bosing";setTimeout(()=>{armL=false;const b=$("ldel2");if(b)b.textContent="O'chirish"},3000);return}
      const i=S.loans.findIndex(x=>x.id===l.id);S.loans.splice(i,1);save();closeSheet();render();toast("Qarz o'chirildi",()=>{S.loans.splice(i,0,l);save();render()})};
    const rm=$("remind");if(rm)rm.onclick=async()=>{try{if(navigator.share)await navigator.share({text:msg});else{await navigator.clipboard.writeText(msg);toast("Xabar nusxalandi — Telegramga joylang")}}catch(e){}};
-   $("ledit").onclick=()=>loanForm(l);$("lcl").onclick=closeSheet;
+   $("ledit").onclick=()=>loanForm(l);
+   $("ltog").onclick=()=>{l.bud=!l.bud;save();render();draw();toast(l.bud?"Hisobga qo'shildi":"Endi hisobga ta'sir qilmaydi",()=>{l.bud=!l.bud;save();render();draw()})};$("lcl").onclick=closeSheet;
   };
   draw();$("sheet").classList.add("on");
 }
